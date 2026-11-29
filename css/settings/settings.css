@@ -646,6 +646,13 @@ textarea.field-input { resize: vertical; font-family: inherit; line-height: 1.5;
 
 .settings-subpanel { display: none; }
 .settings-subpanel.active { display: block; }
+.settings-version {
+  text-align: center;
+  font-size: 11px;
+  color: #bbb;
+  letter-spacing: 0.4px;
+  padding: 10px 0 4px;
+}
 
 /* 预设抽屉（js/core/utils.js 的 mountPresetDrawer）：状态栏预设、CSS 预设，放在要填的东西前面 */
 .pd-box { margin: 4px 0 12px; }
