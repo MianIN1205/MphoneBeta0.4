@@ -36,9 +36,10 @@ function openMsgCtx(bubble, listId, anchor, point) {
   if (!bubble.isConnected || left >= right || top >= bottom) return false;
 
   ctxTarget = snapshotBubble(bubble);
+  ctxTarget.deleteError = bubble._deleteError;
   ctxTarget.source = '与 ' + chatRoomTitle.textContent + (listId === 'dramaMsgList' ? ' 的剧情' : ' 的聊天');
   var row = bubble.closest('.chat-msg-row');
-  ctxTarget.row = row;
+  ctxTarget.row = ctxTarget.deleteError ? bubble : row;
   ctxTarget.bubble = bubble;
   ctxTarget.listId = listId;
   ctxTarget.msg = row && row._msg;
@@ -47,7 +48,7 @@ function openMsgCtx(bubble, listId, anchor, point) {
   var m = ctxTarget.msg;
   var isLatest = !!m && !ctxTarget.isUser && trailingReplyGroup(histOfList(listId)).msgs.indexOf(m) >= 0;
   var narr = !!(m && m.narr);
-  var show = narr ? { edit: true, delete: true, select: true, selBelow: true, fav: true, copy: true } : {
+  var show = ctxTarget.deleteError ? { select: true, delete: true } : narr ? { edit: true, delete: true, select: true, selBelow: true, fav: true, copy: true } : {
     quote:  !!m,
     edit:   !!m && !m.imgSrc && !m.sticker && !m.file && !m.textImg && (!m.privateCard || m.privateCard.kind !== 'tarot'),
     recall: !!m && !m.recalled,
@@ -57,6 +58,9 @@ function openMsgCtx(bubble, listId, anchor, point) {
     delete: true, select: !!m, selBelow: !!m, fav: true, copy: true
   };
   msgCtxMenu.querySelectorAll('button').forEach(function(btn) { btn.classList.toggle('hide', !show[btn.dataset.act]); });
+  msgCtxMenu.querySelectorAll('.msg-ctx-group').forEach(function(group) {
+    group.hidden = !group.querySelector('button:not(.hide)');
+  });
   var r = (anchor || bubble).getBoundingClientRect();
   var scaleX = frame.width / phone.offsetWidth, scaleY = frame.height / phone.offsetHeight;
   msgCtxMenu.style.maxWidth = Math.min(292, (right - left) / scaleX) + 'px';
@@ -80,7 +84,7 @@ function unpress() { clearTimeout(pressTimer); if (pressBubble) pressBubble.clas
   var list = document.getElementById(listId);
   var timer = null, sx = 0, sy = 0;
   list.addEventListener('pointerdown', function(e) {
-    var bubble = e.target.closest('.chat-msg-bubble');
+    var bubble = e.target.closest('.chat-msg-bubble, .cr-err-notice');
     if (!bubble || bubble.closest('.cr-typing-row')) return;
     if (typeof msgSelecting === 'function' && msgSelecting()) return;   // 多选时点一下就是勾选
     sx = e.clientX; sy = e.clientY;
@@ -111,7 +115,7 @@ function unpress() { clearTimeout(pressTimer); if (pressBubble) pressBubble.clas
   list.addEventListener('click', function(e) {
     if (suppressClick) { e.stopPropagation(); e.preventDefault(); suppressClick = false; }
   }, true);
-  list.addEventListener('contextmenu', function(e) { if (e.target.closest('.chat-msg-bubble')) e.preventDefault(); });
+  list.addEventListener('contextmenu', function(e) { if (e.target.closest('.chat-msg-bubble, .cr-err-notice')) e.preventDefault(); });
 });
 
 msgCtxMenu.addEventListener('click', function(e) {
@@ -136,7 +140,8 @@ msgCtxMenu.addEventListener('click', function(e) {
   } else if (act === 'recall') {
     recallMsg(t);
   } else if (act === 'delete') {
-    openConfirm('删除这条消息？删除后 TA 也不会再看到', function() { deleteMsg(t); });
+    if (t.deleteError) openConfirm('删除这条报错提示？', t.deleteError);
+    else openConfirm('删除这条消息？删除后 TA 也不会再看到', function() { deleteMsg(t); });
   } else if (act === 'regenFrom') {
     regenerateFrom(t.listId, t.msg);
   } else if (act === 'select') {

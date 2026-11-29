@@ -1,16 +1,20 @@
 /* 眠花糖机 — 消息长按菜单 */
-
-/* 聊天消息长按菜单 */
 .msg-ctx-menu {
-  position: absolute; z-index: 9000; display: none; flex-wrap: wrap; justify-content: center;
-  box-sizing: border-box; width: max-content; max-width: 292px; overflow-y: auto; overscroll-behavior: contain;
-  background: rgba(40,30,35,0.92); border-radius: 10px; padding: 4px; gap: 2px;
-  box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+  position: absolute; z-index: 9000; display: none; flex-direction: column;
+  box-sizing: border-box; width: max-content; max-width: 292px;
+  overflow-y: auto; overscroll-behavior: contain;
+  background: rgba(35,30,33,.89); border-radius: 12px; padding: 4px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.25);
 }
 .msg-ctx-menu.open { display: flex; }
-.msg-ctx-menu button {
-  border: none; background: none; color: #fff; font-size: 12.5px; padding: 6px 12px;
-  border-radius: 8px; cursor: pointer; font-family: inherit;
+.msg-ctx-group:not([hidden]) {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 4px;
 }
-.msg-ctx-menu button:active { background: rgba(255,255,255,0.15); }
+.msg-ctx-menu button {
+  border: 0; background: transparent; color: #fff;
+  width: 51px; max-width: 100%; min-height: 34px; padding: 4px 2px;
+  border-radius: 7px; cursor: pointer; font: inherit; font-size: 11.5px; overflow-wrap: anywhere;
+}
+.msg-ctx-menu button:active { background: rgba(255,255,255,.16); }
 .msg-ctx-menu button.hide { display: none; }
+#crForwardOverlay { z-index: 461; }

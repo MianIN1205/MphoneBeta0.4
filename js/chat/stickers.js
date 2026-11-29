@@ -258,7 +258,142 @@ function stkGameCell(kind, label) {
   });
   return item;
 }
+var stkBatch = false;
+var stkSelected = new Set();
+var stkBatchToggle = document.getElementById('stkBatchToggle');
+var stkBatchExit = document.getElementById('stkBatchExit');
+var stkBatchDelete = document.getElementById('stkBatchDelete');
+var stkBatchNew = document.getElementById('stkBatchNew');
+var stkBatchEdit = document.getElementById('stkBatchEdit');
+var stkBatchMove = document.getElementById('stkBatchMove');
+var stkBatchActions = document.getElementById('stkBatchActions');
+var stkBatchCount = document.getElementById('stkBatchCount');
+var stkBatchOverlay = document.getElementById('stkBatchOverlay');
+var stkBatchName = document.getElementById('stkBatchName');
+var stkBatchApply = document.getElementById('stkBatchApply');
+var stkBatchCopy = document.getElementById('stkBatchCopy');
+var stkBatchHint = document.getElementById('stkBatchHint');
+var stkBatchInline = document.getElementById('stkBatchInlineConfirm');
+var stkBatchConfirm = document.getElementById('stkBatchConfirm');
+var stkBatchCommit = null;
+
+function resetStkBatchConfirmation() {
+  stkBatchInline.hidden = true;
+  stkBatchCommit = null;
+}
+stkBatchName.addEventListener('input', resetStkBatchConfirmation);
+document.getElementById('stkBatchBack').addEventListener('click', resetStkBatchConfirmation);
+stkBatchConfirm.addEventListener('click', function() {
+  var commit = stkBatchCommit;
+  resetStkBatchConfirmation();
+  if (commit) commit();
+});
+var stkBatchDestination = document.getElementById('stkBatchDestination');
+
+function finishStkBatch() {
+  stkSelected.clear();
+  stkBatch = false;
+  saveStickers();
+  renderStickerDrawer();
+}
+
+function openStkBatchMove(create) {
+  resetStkBatchConfirmation();
+  if (!stkSelected.size) return;
+  document.getElementById('stkBatchTitle').textContent = create ? '新建分类' : '转移分类';
+  stkBatchApply.textContent = create ? '移动' : '移入';
+  stkBatchCopy.hidden = !create;
+  stkBatchHint.hidden = !create;
+  stkBatchName.hidden = !create;
+  stkBatchName.value = '';
+  stkBatchDestination.hidden = create;
+  stkBatchDestination.replaceChildren();
+  stkData.cats.forEach(function(cat) {
+    var option = document.createElement('option');
+    option.value = cat.id;
+    option.textContent = cat.name;
+    stkBatchDestination.appendChild(option);
+  });
+  stkBatchOverlay.classList.add('open');
+  (create ? stkBatchName : stkBatchDestination).focus();
+}
+stkBatchEdit.addEventListener('click', function() {
+  var item = stkData.items.find(function(item) { return stkSelected.has(item.id); });
+  if (item && stkSelected.size === 1) openStkEdit(item);
+});
+stkBatchNew.addEventListener('click', function() { openStkBatchMove(true); });
+stkBatchMove.addEventListener('click', function() { openStkBatchMove(false); });
+document.getElementById('stkBatchCancel').addEventListener('click', function() { stkBatchOverlay.classList.remove('open'); });
+document.getElementById('stkBatchForm').addEventListener('submit', function(event) {
+  event.preventDefault();
+  var items = stkData.items.filter(function(item) { return stkSelected.has(item.id); });
+  if (!items.length) return;
+  var create = !stkBatchName.hidden;
+  var cat = create ? null : stkCat(stkBatchDestination.value);
+  var name = create ? stkBatchName.value.trim() : (cat && cat.name);
+  if (!name) { showToast(create ? '请输入分类名' : '请选择目标分类', 'error'); return; }
+  if (create && stkCatByName(name)) { showToast('这个分类名已存在，可以用「转移分类」', 'error'); return; }
+  function apply(copy) {
+    if (create) {
+      if (stkCatByName(name)) { showToast('这个分类名已存在', 'error'); return; }
+      cat = { id: stkNewId('sc'), name: name };
+      stkData.cats.push(cat);
+    }
+    items.forEach(function(item) {
+      if (copy) stkData.items.push(Object.assign({}, item, { id: stkNewId('sk'), cat: cat.id }));
+      else item.cat = cat.id;
+    });
+    stkCurCat = cat.id;
+    stkBatchOverlay.classList.remove('open');
+    finishStkBatch();
+  }
+  if (create) {
+    var copy = event.submitter === stkBatchCopy;
+    var verb = copy ? '复制' : '移动';
+    stkBatchCommit = function() { apply(copy); };
+    document.getElementById('stkBatchConfirmText').textContent =
+      '将 ' + items.length + ' 个表情包' + verb + '到新分类「' + name + '」？';
+    stkBatchConfirm.textContent = '确认' + verb;
+    stkBatchInline.hidden = false;
+    stkBatchConfirm.focus();
+    return;
+  }
+  openConfirm('将 ' + items.length + ' 个表情包转移到「' + name + '」？',
+    function() { apply(false); }, { okText: '确认转移' });
+});
+function paintStkBatch() {
+  stkBatchToggle.hidden = stkBatch;
+  stkBatchActions.hidden = !stkBatch;
+  stkBatchEdit.hidden = stkSelected.size !== 1;
+  stkBatchCount.textContent = '已选 ' + stkSelected.size;
+  [stkBatchNew, stkBatchMove, stkBatchDelete].forEach(function(button) { button.disabled = !stkSelected.size; });
+}
+stkBatchToggle.addEventListener('click', function() {
+  stkBatch = true;
+  stkSelected.clear();
+  renderStickerDrawer();
+});
+stkBatchExit.addEventListener('click', function() {
+  stkBatch = false;
+  stkSelected.clear();
+  renderStickerDrawer();
+  stkBatchToggle.focus();
+});
+stkBatchDelete.addEventListener('click', function() {
+  var selected = new Set(stkSelected);
+  if (!selected.size) return;
+  openConfirm('删除选中的 ' + selected.size + ' 个表情包？', function() {
+    stkData.items = stkData.items.filter(function(item) { return !selected.has(item.id); });
+    finishStkBatch();
+  });
+});
+
 function renderStickerDrawer() {
+  if (stkSelected.size) stkSelected.forEach(function(id) {
+    if (!stkData.items.some(function(item) { return item.id === id; })) stkSelected.delete(id);
+  });
+  if (stkSetOverlay && stkSetOverlay.classList.contains('open')) { renderStkLibrary(); renderStkSetCats(); }
+  paintStkBatch();
   if (!stkCat(stkCurCat)) {
     stkCurCat = stkData.cats.length ? stkData.cats[0].id : '';
   }
@@ -285,12 +420,12 @@ function renderStickerDrawer() {
   stkGrid.replaceChildren();
   var items = stkItemsOf(stkCurCat);
   var pack = stkCat(stkData.emojiPackCat || 'sc-mphone-defaults') || stkCatByName('自带');
-  if (pack && stkCurCat === pack.id) {
+  if (!stkBatch && pack && stkCurCat === pack.id) {
     stkGrid.appendChild(stkGameCell('dice', '骰子'));
     stkGrid.appendChild(stkGameCell('rps', '猜拳'));
     stkGrid.appendChild(stkGameCell('coin', '硬币'));
   }
-  if (!items.length && !(pack && stkCurCat === pack.id)) {
+  if (!items.length && (stkBatch || !(pack && stkCurCat === pack.id))) {
     var empty = document.createElement('div');
     empty.className = 'stk-empty';
     empty.textContent = stkData.cats.length ? '这个分类还没有表情包\n点菜单里的 ＋ 导入' : '还没有表情包\n点菜单里的 ＋ 导入';
@@ -312,7 +447,21 @@ function renderStickerDrawer() {
     name.textContent = s.name;
     item.appendChild(box);
     item.appendChild(name);
-    bindPress(item, function() { sendSticker(s); }, function() { openStkEdit(s); });
+    if (stkBatch) {
+      item.setAttribute('aria-pressed', String(stkSelected.has(s.id)));
+      item.addEventListener('click', function() {
+        if (stkSelected.has(s.id)) stkSelected.delete(s.id);
+        else stkSelected.add(s.id);
+        item.setAttribute('aria-pressed', String(stkSelected.has(s.id)));
+        paintStkBatch();
+      });
+    } else {
+      bindPress(item, function() { sendSticker(s); }, function() {
+        stkBatch = true;
+        stkSelected.add(s.id);
+        renderStickerDrawer();
+      });
+    }
     stkGrid.appendChild(item);
   });
   stkGrid.scrollTop = oldCategory === stkCurCat ? oldScroll : 0;
@@ -499,7 +648,6 @@ function stickerPrompt(char) {
 // =============================================
 var stkImportOverlay = document.getElementById('stkImportOverlay');
 var stkImportCat     = document.getElementById('stkImportCat');
-var stkImportCats    = document.getElementById('stkImportCats');
 var stkImportText    = document.getElementById('stkImportText');
 
 // 认得的写法：「名字 链接」「名字：链接」「链接 名字」；名字单独一行、下一行是链接；一行里好几组「名字 链接」；
@@ -581,6 +729,15 @@ function stkGroupedFromJson(data) {
     });
     return out.length ? out : null;
   }
+  if (data && data.library && Array.isArray(data.emojis)) {
+    var libraryName = String(data.library.name || '默认').slice(0, 20);
+    data.emojis.forEach(function(item) {
+      if (!item) return;
+      var url = [item.imageData, item.originalUrl, item.url].find(isUrl);
+      if (url) out.push({ name: String(item.name || '').trim().slice(0, 30), url: url.trim(), cat: libraryName, repairName: true });
+    });
+    if (out.length) return out;
+  }
   var CAT_K = ['group', 'category', 'cat', 'groupName', 'folder', '分类', '分组'];
   var URL_KS = ['url', 'src', 'link', 'data', 'image', 'img', '链接', '图片'];
   var NAME_KS = ['name', 'title', 'desc', 'description', 'alt', '名字', '名称', '描述'];
@@ -598,6 +755,16 @@ function stkGroupedFromJson(data) {
 function stkImportGrouped(list) {
   var added = 0, skipped = 0, newCats = 0, last = null;
   list.forEach(function(x) {
+    if (x.repairName && x.name) {
+      var previous = stkData.items.filter(function(item) {
+        return item.url === x.url && /^(imageData|originalUrl)$/i.test(item.name);
+      });
+      if (previous.length) {
+        previous.forEach(function(item) { item.name = x.name; });
+        added++;
+        return;
+      }
+    }
     var cat = stkCatByName(x.cat);
     if (!cat) { cat = { id: stkNewId('sc'), name: x.cat }; stkData.cats.push(cat); newCats++; }
     last = cat;
@@ -646,19 +813,14 @@ function renderStkChips(box, selectedName, onPick) {
     box.appendChild(b);
   });
 }
-function refreshImportChips() {
-  renderStkChips(stkImportCats, stkImportCat.value.trim(), function(c) { stkImportCat.value = c.name; refreshImportChips(); });
-}
 
 document.getElementById('stkImportBtn').addEventListener('click', function(e) {
   e.stopPropagation();
   var cur = stkCat(stkCurCat);
   stkImportCat.value = cur ? cur.name : '';
   stkImportText.value = '';
-  refreshImportChips();
   stkImportOverlay.classList.add('open');
 });
-stkImportCat.addEventListener('input', refreshImportChips);
 
 // 从文档导入：认出来的「名字 链接」先填进下面的框里，看一眼、选好分类再点「导入」
 document.getElementById('stkImportDoc').addEventListener('click', function() {
@@ -804,6 +966,25 @@ var stkSetOverlay = document.getElementById('stkSetOverlay');
 var stkAiOn = document.getElementById('stkAiOn');
 var stkSetCats = document.getElementById('stkSetCats');
 var stkSetChar = null;
+var stkLibraryPane = document.getElementById('stkLibraryPane');
+var stkCharacterPane = document.getElementById('stkCharacterPane');
+var stkLibraryTab = document.getElementById('stkLibraryTab');
+var stkCharacterTab = document.getElementById('stkCharacterTab');
+var stkLibraryCats = document.getElementById('stkLibraryCats');
+
+function renderStkLibrary() {
+  renderStkChips(stkLibraryCats, '', openStkCat);
+}
+function showStkSettingsTab(character) {
+  stkLibraryPane.hidden = character;
+  stkCharacterPane.hidden = !character;
+  stkLibraryTab.classList.toggle('selected', !character);
+  stkCharacterTab.classList.toggle('selected', character);
+  stkLibraryTab.setAttribute('aria-pressed', String(!character));
+  stkCharacterTab.setAttribute('aria-pressed', String(character));
+}
+stkLibraryTab.addEventListener('click', function() { showStkSettingsTab(false); });
+stkCharacterTab.addEventListener('click', function() { showStkSettingsTab(true); });
 
 function stkSetCfg() {
   stkSetChar.stickerCfg = stkCharCfg(stkSetChar);
@@ -844,15 +1025,17 @@ document.getElementById('stkSetBtn').addEventListener('click', function(e) {
   e.stopPropagation();
   stkSetChar = charList[openingChatCharIdx];
   if (!stkSetChar) return;
-  document.getElementById('stkSetTitle').textContent = '表情包设置 · ' + (stkSetChar.charAlias || stkSetChar.charName || '未命名');
+  document.getElementById('stkSetTitle').textContent = '当前角色 · ' + (stkSetChar.charAlias || stkSetChar.charName || '未命名');
   stkAiOn.checked = !!stkCharCfg(stkSetChar).on;
   stkSeeOn.checked = !!stkCharCfg(stkSetChar).see;
   renderStkSetCats();
+  renderStkLibrary();
+  showStkSettingsTab(false);
   stkSetOverlay.classList.add('open');
 });
 document.getElementById('stkSetClose').addEventListener('click', function() { stkSetOverlay.classList.remove('open'); });
 
 // 点弹窗外面关掉
-[stkImportOverlay, stkEditOverlay, stkCatOverlay, stkSetOverlay].forEach(function(ov) {
+[stkImportOverlay, stkEditOverlay, stkCatOverlay, stkSetOverlay, stkBatchOverlay].forEach(function(ov) {
   closeOnBackdrop(ov);
 });

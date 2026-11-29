@@ -19,7 +19,7 @@ const mealNotice = document.getElementById('mealNotice');
 const mealCodeInput = document.getElementById('mealCodeInput');
 const mealPrivacy = document.getElementById('mealPrivacy');
 const mealShareNote = '使用这张码时，随请求发送的聊天内容和附件会经过大锅饭后台及服务商，建议用新聊天试用。';
-const mealDirectShareNote = '直连码，聊天内容直接发给中转站，不经大锅饭后台。直连码内含可还原的 API Key，请仅私发给信任的人。';
+const mealDirectShareNote = '复制整段，到眠花糖机「设置 → 主 API → 大锅饭 → 吃饭」粘贴并查询。领取后，在主 API 设置点「应用为默认」即可使用。';
 const mealDirectPrefixOld = 'MPDC1-';
 const mealDirectPrefixNew = 'zl-';
 
@@ -113,6 +113,8 @@ function mealIsDirectCode(text) {
 function mealReadCode() {
   const raw = mealCodeInput.value.trim();
   // 直连码：从分享文字中提取（新 zl- 和旧 MPDC1- 两种格式）
+  const ticket = raw.match(/^🍙 眠花糖机大锅饭直连码[：:][^\r\n]+ · 饭票[：:][ \t]*((?:zl-|MPDC1-)[A-Za-z0-9+/=_-]+)(?=\s|$)/u);
+  if (ticket) return ticket[1];
   const directShared = raw.match(/^🍙 眠花糖机大锅饭直连码[：:]\s*((?:zl-|MPDC1-)[A-Za-z0-9+/=_-]+)(?=\s|🍽️大锅饭|直连码|$)/u);
   if (directShared) return directShared[1];
   // 直连码：裸码
@@ -188,7 +190,7 @@ function mealExpiryText(value) {
 
 function mealShowConfig(code, state, summary) {
   // 检查当前 draft 是否来自直连预设
-  const directPreset = !code && apiPresets.find(p => p?.mealDirect && (draftMealDirectId ? p.mealDirectId === draftMealDirectId : !p.mealDirectId && p.url === apiUrlInput.value.trim() && p.key === apiKey.value.trim()));
+  const directPreset = !code && draftMealDirectPreset;
   const locked = !!code || !!directPreset;
   const label = !code ? (directPreset ? '正在使用直连预设' : '') : state === 'active' ? '正在使用兑换码' : state === 'paused' ? '饭票已暂停' : '兑换码已失效';
   [apiUrlInput, apiKey].forEach(input => {
@@ -645,6 +647,10 @@ document.querySelectorAll('#settingsSubnav .settings-subnav-item:not([data-stab=
 mealDraftBlocks.querySelectorAll('[data-meal-toggle]').forEach(button => {
   button.addEventListener('click', () => {
     const panel = document.getElementById(button.getAttribute('aria-controls'));
+    if (panel === mealIssuePanel) {
+      showToast('暂不可用', 'plain');
+      return;
+    }
     const open = panel.hidden;
     if (!mealIssuePanel.hidden && !(panel === mealIssuePanel && open)) mealResetIssueDraft();
     mealDraftBlocks.querySelectorAll('[data-meal-toggle]').forEach(tab => {
@@ -743,7 +749,7 @@ mealDirectForm.addEventListener('submit', event => {
     const payload = { id: crypto.randomUUID(), name, url: address, key, models, perPerson, expires };
     const encoded = await mealDirectEncode(payload);
     const owned = mealRemember('mphoneMealDirectOwned') || [];
-    const displayName = name || address.replace(/^https?:\/\//, '').split('/')[0];
+    const displayName = name || '直连';
     owned.unshift({ code: encoded, name: displayName, models, perPerson, expires, createdAt: Date.now() });
     mealRemember('mphoneMealDirectOwned', owned);
     if (!mealDirectPanel.hidden) {
@@ -765,7 +771,10 @@ function mealDirectRenderOwned() {
     return;
   }
   owned.forEach(pot => {
-    const row = mealOwnedRow(pot, pot.name, name => {
+    // 旧版未命名饭票曾使用服务商域名作为显示名。
+    const name = /^(?:[\w-]+\.)+[\w-]+(?::\d+)?$/i.test(pot.name) ? '直连' : pot.name;
+    const display = { ...pot, name: name || '直连' };
+    const row = mealOwnedRow(display, display.name, name => {
       const list = mealRemember('mphoneMealDirectOwned') || [];
       mealRemember('mphoneMealDirectOwned', list.map(item => item.code === pot.code ? { ...item, name } : item));
       mealDirectRenderOwned();
@@ -774,7 +783,7 @@ function mealDirectRenderOwned() {
       mealRemember('mphoneMealDirectOwned', list.filter(item => item.code !== pot.code));
       mealDirectRenderOwned();
     }, { desc: '已分享的直连饭票仍可用。' }),
-    () => '🍙 眠花糖机大锅饭直连码：' + pot.code + '\n' + mealPresetTitle(pot) + '\n' + mealDirectShareNote);
+    () => '🍙 眠花糖机大锅饭直连码：' + mealPresetTitle(display) + ' · 饭票：' + pot.code + '\n' + mealDirectShareNote);
     const info = document.createElement('div');
     info.className = 'auto-hint';
     info.textContent = pot.models.length + ' 个模型 · 每人 ' + pot.perPerson + ' 次 · ' + mealDirectExpiryPhrase(pot.expires);
@@ -867,9 +876,8 @@ async function mealInspectDirectCode(code, request) {
 
   const facts = document.createElement('dl');
   facts.className = 'meal-claim-facts';
-  const provider = payload.url.replace(/^https?:\/\//, '').split('/')[0];
   const expiryText = mealDirectExpiryPhrase(payload.expires);
-  [['接口地址', provider], ['每人请求上限', (payload.perPerson || '不限') + ' 次（本地计数）'], ['有效期', expiryText.startsWith('有效期至 ') ? expiryText.slice(5) : expiryText]].forEach(([label, value]) => {
+  [['每人请求上限', (payload.perPerson || '不限') + ' 次（本地计数）'], ['有效期', expiryText.startsWith('有效期至 ') ? expiryText.slice(5) : expiryText]].forEach(([label, value]) => {
     const term = document.createElement('dt');
     const detail = document.createElement('dd');
     term.textContent = label;

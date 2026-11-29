@@ -10,7 +10,8 @@ dockSettings.addEventListener('click', function() {
   restoreAppliedApiDraft();
   settingsScreen.classList.add('active');
   mainApiTab.click();
-  if (apiUrlInput.value.trim() && apiKey.value.trim()) refreshApiModels(false, true);
+  var cfg = readDraftApiConfig();
+  if (cfg.url && cfg.key && !cfg.mealCode) refreshApiModels(false, true);
 });
 backBtn.addEventListener('click', function() {
   settingsScreen.classList.remove('active');
@@ -114,6 +115,7 @@ const apiPresetList = document.getElementById('apiPresetList');
 const apiPresetSelectedName = document.getElementById('apiPresetSelectedName');
 var selectedApiPreset = -1;
 var draftMealDirectId = '';
+var draftMealDirectPreset = null;
 const apiPresetUpdate = document.getElementById('apiPresetUpdate');
 const apiPresetRename = document.getElementById('apiPresetRename');
 const apiPresetDelete = document.getElementById('apiPresetDelete');
@@ -132,8 +134,8 @@ function apiConfig(url, key, model, temp) {
 }
 function readDraftApiConfig() {
   var model = modelDisplay.textContent.trim();
-  var cfg = apiConfig(apiUrlInput.value.trim(), apiKey.value.trim(), model === '请选择模型' ? '' : model, tempSlider.value);
-  var direct = draftMealDirectId && apiPresets.find(preset => preset?.mealDirectId === draftMealDirectId);
+  var direct = draftMealDirectPreset;
+  var cfg = apiConfig(direct ? direct.url : apiUrlInput.value.trim(), direct ? direct.key : apiKey.value.trim(), model === '请选择模型' ? '' : model, tempSlider.value);
   if (direct) Object.assign(cfg, { mealDirect: true, mealDirectId: draftMealDirectId, mealDirectLimit: direct.mealDirectLimit });
   return draftMealCode ? mealConfig(cfg, draftMealCode) : cfg;
 }
@@ -214,8 +216,10 @@ function setDraftApiConfig(cfg) {
   resetApiModelList();
   draftMealCode = cfg.mealCode || '';
   draftMealDirectId = cfg.mealDirectId || '';
-  apiUrlInput.value = draftMealCode ? '' : cfg.url;
-  apiKey.value = draftMealCode ? '' : cfg.key;
+  draftMealDirectPreset = !draftMealCode && apiPresets.find(preset => preset?.mealDirect && (draftMealDirectId
+    ? preset.mealDirectId === draftMealDirectId : !preset.mealDirectId && preset.url === cfg.url && preset.key === cfg.key));
+  apiUrlInput.value = draftMealCode || draftMealDirectPreset ? '' : cfg.url;
+  apiKey.value = draftMealCode || draftMealDirectPreset ? '' : cfg.key;
   mealCheckConfig(draftMealCode);
   tempSlider.value = cfg.temp;
   setDraftApiModel(cfg.model);

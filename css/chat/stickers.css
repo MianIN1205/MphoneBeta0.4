@@ -351,3 +351,39 @@
   color: #998;
   line-height: 1.6;
 }
+
+
+.stk-batch-btn {
+  flex-shrink: 0;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255,255,255,.65);
+  color: #815766;
+  font: inherit;
+  font-size: 12px;
+}
+.stk-batch-btn:disabled { opacity: .45; }
+.stk-batch-btn[aria-pressed="true"] { background: #f5d7e0; }
+.stk-item[aria-pressed="true"] .stk-thumb { outline: 2px solid #bd637d; outline-offset: -2px; }
+
+
+#stkSetOverlay .mine-acc-modal { max-height: calc(100% - 32px); overflow-y: auto; }
+#stkCatOverlay, #stkEditOverlay { z-index: 461; }
+.stk-settings-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.stk-settings-tabs .stk-chip { flex: 1; }
+
+.stk-batch-actions:not([hidden]) {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px;
+}
+#stkBatchCount { margin-inline-end: auto; color: #815766; font-size: 12px; }
+.stk-batch-actions .stk-batch-btn { padding-inline: 6px; border-radius: 8px; }
+.stk-batch-actions .stk-batch-danger { color: #983a52; background: #f8d9e0; }
+.stk-batch-actions .stk-batch-exit { color: #63535a; background: rgba(255,255,255,.4); }
+#stkBatchOverlay { z-index: 461; }
+#stkBatchOverlay [hidden] { display: none; }
+
+#stkBatchHint { margin: 9px 0 0; text-align: center; }
+
+#stkBatchInlineConfirm { margin-top: 10px; padding: 10px 12px; background: #f7e8ef; border-radius: 12px; }
+#stkBatchConfirmText { color: #75475d; overflow-wrap: anywhere; }

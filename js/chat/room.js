@@ -255,7 +255,7 @@ function inkCss(scope, look) {
   if (isNaN(op)) op = 42;
   op = Math.max(0, Math.min(100, op)) / 100;
   var bg = op ? hexToRgba(color, op) : 'transparent';
-  var bits = ['.cr-time-sep', '.cr-pat-notice:not(.cr-whisper-notice)', '.cr-recall-notice:not(.cr-whisper-notice)', '.cr-speaker', '.cr-action-note', '.chat-msg-bubble.cr-action-only'];
+  var bits = ['.cr-time-sep', '.cr-pat-notice:not(.cr-whisper-notice)', '.cr-recall-notice:not(.cr-whisper-notice)', '.cr-speaker', '.cr-action-note', '.chat-msg-row .chat-msg-bubble.cr-action-only', '#chatMsgList .chat-msg-bubble.cr-action-only', '.cr-act'];
   return bits.map(function(s) { return scope + ':not(.cr-qb-in-nav) ' + s; }).join(',\n') +
     ' { background: ' + bg + ' !important; }\n';
 }

@@ -112,6 +112,19 @@ function cssPreviewRoomHtml(a, c) {
   }
   paintCharAvatar(room.querySelector('#chatRoomHeadAv'), c);
   paintRoomBackground(room, part);
+  if (/(?:#msgCtxMenu|\.msg-ctx-menu|\.msg-ctx-group)/.test(part.customCss || '')) {
+    var contextMenu = document.getElementById('msgCtxMenu').cloneNode(true);
+    contextMenu.classList.add('open');
+    contextMenu.style.cssText = 'left:16px;top:42%;';
+    contextMenu.querySelectorAll('.msg-ctx-group').forEach(function(group) {
+      group.hidden = false;
+    });
+    contextMenu.querySelectorAll('button').forEach(function(button) {
+      button.classList.toggle('hide', button.dataset.act === 'regenFrom');
+      button.tabIndex = -1;
+    });
+    room.appendChild(contextMenu);
+  }
   return { room: room, css: lookCss(part, '#appChatRoom') + '\n' + (part.customCss || ''), global: globalCssForChat() };
 }
 // 全局样式：桌面（时钟、图标、程序坞）

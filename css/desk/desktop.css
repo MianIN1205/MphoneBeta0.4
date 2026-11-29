@@ -131,3 +131,49 @@
 .desk-icon-prev .dock-custom-img { width: 100%; height: 100%; object-fit: cover; }
 .desk-icon-cell span { font-size: 11px; color: #666; }
 .desk-icon-edit-prev { margin: 10px auto 14px; overflow: hidden; }
+
+
+/* 给时间卡和程序坞让出空间，内容长时只滚动桌面。 */
+.desktop {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+.desktop::-webkit-scrollbar { display: none; }
+.desktop > .info-card, .desktop > .desk-grid { flex-shrink: 0; }
+.desktop:not(.editing) .desk-grid > .dock-item,
+.desktop:not(.editing) .desk-widget { touch-action: pan-y; }
+
+@media (max-height: 720px) {
+  .phone {
+    --desk-short-icon: clamp(44px, calc(7.5vh - 4px), 50px);
+    --desk-short-avatar: clamp(44px, calc(14vh - 43px), 58px);
+  }
+  .phone .desktop { padding-bottom: clamp(10px, calc(10vh - 52px), 20px); }
+  .phone .desktop > .info-card {
+    gap: clamp(12px, calc(4vh - 12.8px), 16px);
+    padding: clamp(9px, calc(7vh - 34.4px), 16px) 18px;
+  }
+  .phone .info-card .avatar { width: var(--desk-short-avatar); height: var(--desk-short-avatar); }
+  .phone .info-card .info-text { gap: clamp(4px, calc(5vh - 27px), 9px); }
+  .phone .info-card .clock-display { font-size: clamp(18px, calc(3vh - .6px), 21px); }
+  .phone .desktop > .desk-grid { margin-top: clamp(10px, calc(8vh - 39.6px), 18px); }
+  .phone .desk-grid > .dock-item,
+  .phone .desk-grid > .desk-widget {
+    gap: 3px;
+    padding-top: max(0px, calc((var(--desk-cell, 73.5px) - var(--desk-short-icon) - 17px) / 2));
+  }
+  .phone .desk-grid .widget-face { --face: calc(var(--desk-cell, 73.5px) + var(--desk-short-icon)); }
+  .phone > .dock {
+    margin-bottom: clamp(16px, calc(18vh - 95.6px), 34px);
+    padding-block: clamp(7px, calc(5vh - 24px), 12px);
+  }
+  .phone :is(.desk-grid, .dock) .dock-icon {
+    width: var(--desk-short-icon);
+    height: var(--desk-short-icon);
+  }
+  .phone :is(.desk-grid, .dock) .dock-svg {
+    width: calc(var(--desk-short-icon) - 12px);
+    height: calc(var(--desk-short-icon) - 12px);
+  }
+}

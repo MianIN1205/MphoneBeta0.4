@@ -129,7 +129,9 @@ function commitAssistantReply(hist, raw, list, empty, firstMeta) {
   var formatChat = rc && chatHistories[rc.id] === hist && !charBigBubble(rc);
   if (formatChat) parts = chatSplitLines(parts);
   // 聊天窗口：<撤回>…</撤回> 拆成单独一条，先显示两秒再变成撤回提示
-  if (rc && chatHistories[rc.id] === hist) parts = splitRecallParts(parts);
+  if (rc && chatHistories[rc.id] === hist) parts = splitRecallParts(parts,
+    Object.assign({}, DEFAULT_CHAT_CFG, rc.chatCfg || {}).recallOn &&
+    !hist.slice(-12).some(function(m) { return m.role === 'assistant' && m.recalledBy === 'char'; }));
   // 聊天窗口：回复里的「[表情包：名字]」拆成单独的表情包消息（见 js/chat/stickers.js）
   if (rc && chatHistories[rc.id] === hist && typeof stickerSplitParts === 'function') parts = stickerSplitParts(parts, rc);
   if (!parts.length && status) parts = ['…'];
@@ -312,7 +314,8 @@ function chatSplitLong(p) {
 }
 
 // 角色回复里的 <撤回>内容</撤回>：拆成单独一条「刚发就撤回」的消息
-function splitRecallParts(parts) {
+function splitRecallParts(parts, allowRecall) {
+  var recalled = false;
   var out = [];
   parts.forEach(function(p) {
     if (typeof p !== 'string' || p.indexOf('<撤回>') < 0) { out.push(p); return; }
@@ -320,12 +323,16 @@ function splitRecallParts(parts) {
     while ((m = re.exec(p))) {
       var before = p.slice(last, m.index).trim(), text = m[1].trim();
       if (before) out.push(before);
-      if (text) out.push({ content: text, recalled: true, recalledBy: 'char', recalledText: text, _flash: true });
+      if (text && allowRecall && !recalled) {
+        out.push({ content: text, recalled: true, recalledBy: 'char', recalledText: text, _flash: true });
+        recalled = true;
+      } else if (text) out.push(text);
       last = re.lastIndex;
     }
     var rest = p.slice(last).replace(/<\/?撤回>/g, '').trim();
     if (rest) out.push(rest);
   });
+  if (out.length === 1 && recalled) return [out[0].content];
   return out;
 }
 

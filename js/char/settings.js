@@ -173,7 +173,7 @@ var DEFAULT_CHAT_CFG = {
   patOn: true, patSuffix: '', voiceApi: false, voiceId: '', voiceDesc: '', lookPrompt: '',
   voiceSpeed: '', voicePitch: '', voiceVol: '', voiceEmotion: '', voiceStable: '', voiceStyle: '',
   vectorOn: false, quickBar: true, actionOn: true, ctxTokens: 16000,
-  recallOn: false, recallPeek: true, timeOn: true, batteryOn: true, timeZone: '', peekNotice: false, peekLock: false, starOn: true
+  recallOn: true, recallPeek: true, timeOn: true, batteryOn: true, timeZone: '', peekNotice: false, peekLock: true, starOn: true
 };
 // 状态栏 HTML 模板：用 {{心情}} 这样的占位符标出要填的地方，AI 只输出这些字段的内容，小手机按模板画出来
 // （清空模板就按「字段」显示成线条本卡片；模板里没有占位符的旧写法，仍让 AI 直接输出整段 HTML）

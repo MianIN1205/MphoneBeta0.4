@@ -271,10 +271,37 @@ function replyErrorContext(hist) {
   };
 }
 
-function errNoticeEl(p) {
+function deleteErrNotice(hist, message, error, element, persist) {
+  if (hist) {
+    var notes = message ? message.errs : errEmptyNotes.get(hist);
+    var trail = message ? message.errTrail : errEmptyTrail.get(hist);
+    var remaining = (notes || []).filter(function(note) { return note !== error; });
+    if (Array.isArray(trail)) {
+      var label = errTrailItem(error).label;
+      var index = trail.findIndex(function(item) {
+        return item && item.time === error.time && item.label === label;
+      });
+      if (index >= 0) trail.splice(index, 1);
+    }
+    if (message) {
+      message.errs = remaining;
+      if (persist !== false) saveHistories();
+    } else {
+      errEmptyNotes.set(hist, remaining);
+    }
+  }
+  var list = element.parentElement;
+  element.remove();
+  if (list && list._empty && !list.querySelector('.chat-msg-row, .cr-recall-notice, .cr-action-card, .cr-cal-card, .cr-mcp-notice')) {
+    list._empty.style.display = 'flex';
+  }
+}
+
+function errNoticeEl(p, hist, message) {
   var ex = explainError(p);
   var el = document.createElement('div');
   el.className = 'cr-recall-notice cr-err-notice';
+  el._deleteError = function(persist) { deleteErrNotice(hist, message, p, el, persist); };
   var summary = errShortLabel(p, ex);
   var label = p.operation === 'regenerate' ? '重新生成失败' : '回复失败';
   el.appendChild(document.createTextNode('⚠️ ' + label + ' · ' + summary));
@@ -290,7 +317,7 @@ function errNoticeEl(p) {
 function errRenderSaved(list, m, row, hist) {
   var arr = m ? m.errs : errEmptyNotes.get(hist);
   if (!arr || !arr.length) return;
-  var els = arr.map(function(p) { var el = errNoticeEl(p); list.appendChild(el); return el; });
+  var els = arr.map(function(p) { var el = errNoticeEl(p, hist, m); list.appendChild(el); return el; });
   if (row && row.nodeType === 1) row._errNotes = (row._errNotes || []).concat(els);
   if (!m && list._empty) list._empty.style.display = 'none';
 }
@@ -298,7 +325,8 @@ function showErrNotice(err, list, empty, ctx, hist) {
   list = list || getActiveMsgListEl();
   if (empty) empty.style.display = 'none';
   hist = hist || list._hist || (typeof getActiveHistory === 'function' ? getActiveHistory(openingChatCharIdx) : null);
-  var el = errNoticeEl(errRemember(hist, err, ctx));
+  var message = hist && hist[hist.length - 1];
+  var el = errNoticeEl(errRemember(hist, err, ctx), hist, message);
   // 挂在最后一条消息上：删这条消息时报错条一起拿掉
   var rows = list.querySelectorAll('.chat-msg-row');
   var last = rows[rows.length - 1];

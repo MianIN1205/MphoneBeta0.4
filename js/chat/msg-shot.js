@@ -149,7 +149,7 @@ document.getElementById('crSelShot').addEventListener('click', function() {
   if (!msgSel || !msgSel.picked.length) return;
   var char = charList[openingChatCharIdx] || {};
   var drama = msgSel.listId === 'dramaMsgList';
-  var els = selectableEls(msgSel.list).filter(function(el) { return msgSel.picked.indexOf(el) >= 0; });
+  var els = selectableEls(msgSel.list).filter(function(el) { return el._msg && msgSel.picked.indexOf(el) >= 0; });
   var title = (char.charAlias || char.charName || '角色') + (drama ? ' · 剧情' : ' · 聊天');
   showToast('正在生成截图…', 'plain');
   makeMsgShot(els, char, title).then(function(url) {

@@ -4,7 +4,7 @@
 // 识图与语音：真实图片 / 音频发给 AI，语音识别转写
 // =============================================
 // mediaCfg = { vision: 是否发送真实图片, voiceMode: 'text' 转成文字 | 'audio' 发送音频, liveStt: 录音时用手机自带的识别（见 js/chat/voice.js） }
-var mediaCfg = Object.assign({ vision: true, voiceMode: 'text', liveStt: true }, mphoneStore.load('mphone_media_cfg', {}));
+var mediaCfg = Object.assign({ vision: true, voiceMode: 'audio', liveStt: true }, mphoneStore.load('mphone_media_cfg', {}));
 var sttCfg   = Object.assign({ url: '', key: '', model: '' }, mphoneStore.load('mphone_stt_cfg', {}));
 
 function fillMediaForm() {
@@ -33,21 +33,66 @@ document.querySelectorAll('#mediaVoiceRow .pf-radio-btn').forEach(function(btn) 
     fillMediaForm();
   });
 });
-document.getElementById('sttSaveBtn').addEventListener('click', function() {
+var sttToggle = document.getElementById('sttToggle');
+var sttPresetPick = document.getElementById('sttPresetPick');
+var sttPresetPopup = document.getElementById('sttPresetPopup');
+function sttEnabled() {
+  return sttCfg.enabled === undefined ? !!(sttCfg.url || sttCfg.key || sttCfg.model) : sttCfg.enabled;
+}
+function paintSttToggle() {
+  sttToggle.textContent = sttEnabled() ? '停用' : '启用';
+  sttToggle.setAttribute('aria-pressed', String(sttEnabled()));
+}
+function saveSttForm(enabled) {
   sttCfg = {
     url: document.getElementById('sttUrl').value.trim(),
     key: document.getElementById('sttKey').value.trim(),
-    model: document.getElementById('sttModel').value.trim()
+    model: document.getElementById('sttModel').value.trim(),
+    enabled: enabled
   };
   mphoneStore.save('mphone_stt_cfg', sttCfg);
-  showToast('✓ 语音识别设置已保存', 'success');
+  paintSttToggle();
+}
+['sttUrl', 'sttKey', 'sttModel'].forEach(function(id) {
+  document.getElementById(id).addEventListener('change', function() { saveSttForm(sttEnabled()); });
+});
+sttToggle.addEventListener('click', function() { saveSttForm(!sttEnabled()); });
+function closeSttPresets() {
+  sttPresetPopup.classList.remove('open');
+  sttPresetPick.setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('click', closeSttPresets);
+sttPresetPick.addEventListener('click', function(event) {
+  event.stopPropagation();
+  if (sttPresetPopup.classList.contains('open')) { closeSttPresets(); return; }
+  sttCloseModels();
+  sttPresetPopup.replaceChildren();
+  var presets = apiPresets.filter(function(preset) { return preset && !preset.mealCode && !preset.mealDirectId && preset.url && preset.key; });
+  if (!presets.length) { showToast('请先在主 API 保存一个普通预设', 'plain'); return; }
+  presets.forEach(function(preset) {
+    var item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'model-popup-item';
+    item.textContent = preset.name;
+    item.addEventListener('click', function() {
+      document.getElementById('sttUrl').value = preset.url;
+      document.getElementById('sttKey').value = preset.key;
+      document.getElementById('sttModel').value = preset.model || '';
+      saveSttForm(sttEnabled());
+      closeSttPresets();
+    });
+    sttPresetPopup.appendChild(item);
+  });
+  sttPresetPopup.classList.add('open');
+  sttPresetPick.setAttribute('aria-expanded', 'true');
+  if (typeof ttsPlacePop === 'function') ttsPlacePop(sttPresetPopup, sttPresetPick);
 });
 function sttFormEndpoint() {
-  var main = typeof getApiCfg === 'function' ? getApiCfg() : { url: '', key: '' };
-  var url = document.getElementById('sttUrl').value.trim() || main.url || '';
-  var same = !document.getElementById('sttUrl').value.trim() || url.replace(/\/+$/, '') === String(main.url || '').replace(/\/+$/, '');
-  var key = document.getElementById('sttKey').value.trim() || (same ? (main.key || '') : '');
-  return { url: url, key: key };
+  return sttEndpoint({
+    url: document.getElementById('sttUrl').value.trim(),
+    key: document.getElementById('sttKey').value.trim(),
+    model: document.getElementById('sttModel').value.trim()
+  });
 }
 function sttCloseModels() {
   var pop = document.getElementById('sttModelPopup');
@@ -58,6 +103,7 @@ document.getElementById('sttModelRefresh').addEventListener('click', function(e)
   e.stopPropagation();
   var btn = this;
   if (btn.classList.contains('spinning')) return;
+  closeSttPresets();
   var ep = sttFormEndpoint();
   if (!ep.url || !ep.key) { showToast('先填接口地址和密钥。地址空着就用主 API 的', 'plain'); return; }
   if (typeof llmListModels !== 'function') { showToast('现在拉不了模型列表', 'plain'); return; }
@@ -77,38 +123,31 @@ document.getElementById('sttModelRefresh').addEventListener('click', function(e)
       item.addEventListener('click', function(ev) {
         ev.stopPropagation();
         document.getElementById('sttModel').value = id;
+        saveSttForm(sttEnabled());
         sttCloseModels();
       });
       pop.appendChild(item);
     });
     if (typeof ttsPlacePop === 'function') ttsPlacePop(pop, document.getElementById('sttModel'));
     pop.classList.add('open');
-    showToast(speech.length ? '这些是听得见声音的模型，点一个填进去，再点保存' : '没单独认出语音模型，先列出全部，点一个再保存', speech.length ? 'success' : 'plain');
+    showToast(speech.length ? '这些是听得见声音的模型，点一个填进去' : '没单独认出语音模型，先列出全部，点一个选用', speech.length ? 'success' : 'plain');
   }).catch(function(err) {
     showToast('没拉到：' + (err && err.message ? err.message : '请求失败'), 'error');
   }).then(function() { btn.classList.remove('spinning'); });
 });
 document.getElementById('sttModelPopup').addEventListener('click', function(e) { e.stopPropagation(); });
-// 一键填硅基流动（国内不用梯子能连，有免费的语音识别模型），密钥要自己去 cloud.siliconflow.cn 拿
-document.getElementById('sttPresetSf').addEventListener('click', function() {
-  document.getElementById('sttUrl').value = 'https://api.siliconflow.cn/v1';
-  document.getElementById('sttModel').value = 'FunAudioLLM/SenseVoiceSmall';
-  var k = document.getElementById('sttKey');
-  if (!k.value) { k.focus(); showToast('填好了，再把硅基流动的 API 密钥贴进来，点保存', 'plain'); }
-});
 // 测一下：送一小段静音过去，接口有回应（哪怕说没识别出文字）就算连上了
 document.getElementById('sttTestBtn').addEventListener('click', function() {
   var hint = document.getElementById('sttTestHint'), btn = this;
-  var saved = sttCfg;
-  sttCfg = { url: document.getElementById('sttUrl').value.trim(), key: document.getElementById('sttKey').value.trim(), model: document.getElementById('sttModel').value.trim() };
+  var endpoint = sttFormEndpoint();
   var sr = 16000, n = sr / 2, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
   var w = function(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
   w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
   v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
   var bin = ''; new Uint8Array(buf).forEach(function(x) { bin += String.fromCharCode(x); });
   btn.disabled = true; hint.style.display = ''; hint.textContent = '正在连…';
-  var done = function(t, ok) { hint.textContent = t; hint.style.color = ok ? '#4a9a6a' : '#c0586a'; btn.disabled = false; sttCfg = saved; };
-  sttTranscribeWhisper('data:audio/wav;base64,' + btoa(bin)).then(function() { done('✓ 连上了，可以用', true); }, function(err) {
+  var done = function(t, ok) { hint.textContent = t; hint.style.color = ok ? '#4a9a6a' : '#c0586a'; btn.disabled = false; };
+  sttTranscribeWhisper('data:audio/wav;base64,' + btoa(bin), endpoint).then(function() { done('✓ 连上了，可以用', true); }, function(err) {
     var msg = String((err && err.message) || err);
     if (/没有识别出文字/.test(msg)) done('✓ 连上了（测试用的是一段静音，所以没有文字），可以用', true);
     else done('✗ 连不上：' + msg.slice(0, 120), false);
@@ -116,17 +155,18 @@ document.getElementById('sttTestBtn').addEventListener('click', function() {
 });
 
 // 语音识别用的接口：自己填的优先，留空就用主 API
-function sttEndpoint() {
+function sttEndpoint(config) {
+  config = config || (sttEnabled() ? sttCfg : {});
   var main = getApiCfg();
-  var url = sttCfg.url || main.url;
-  var sameEndpoint = !sttCfg.url || String(sttCfg.url).replace(/\/+$/, '') === String(main.url || '').replace(/\/+$/, '');
-  return { url: url, key: sttCfg.key || (sameEndpoint ? main.key : ''), model: sttCfg.model || 'whisper-1' };
+  var url = config.url || main.url;
+  var sameEndpoint = !config.url || String(config.url).replace(/\/+$/, '') === String(main.url || '').replace(/\/+$/, '');
+  return { url: url, key: config.key || (sameEndpoint ? main.key : ''), model: config.model || 'whisper-1' };
 }
 function sttReady() { var e = sttEndpoint(); return !!(e.url && e.key); }
 
 // 使用独立语音识别地址或密钥时，录音只发给这套配置。
 function sttTranscribe(src) {
-  var separate = !!(sttCfg.url || sttCfg.key);
+  var separate = sttEnabled() && !!(sttCfg.url || sttCfg.key);
   return sttTranscribeWhisper(src).catch(function(err) {
     if (separate) throw err;
     var main = getApiCfg();
@@ -144,8 +184,8 @@ function sttTranscribeByChat(src) {
     return text;
   });
 }
-function sttTranscribeWhisper(src) {
-  var e = sttEndpoint();
+function sttTranscribeWhisper(src, endpoint) {
+  var e = endpoint || sttEndpoint();
   if (!e.url || !e.key) return Promise.reject(new Error('请先配置语音识别接口或主 API'));
   var type = (String(src).match(/^data:([^;,]+)/) || [])[1] || 'audio/webm';
   var ext = /mp4|m4a|aac/.test(type) ? 'm4a' : /mpeg|mp3/.test(type) ? 'mp3' : /wav/.test(type) ? 'wav' : /ogg/.test(type) ? 'ogg' : 'webm';
@@ -302,3 +342,4 @@ document.getElementById('mediaTestAudioBtn').addEventListener('click', function(
 });
 
 fillMediaForm();
+paintSttToggle();

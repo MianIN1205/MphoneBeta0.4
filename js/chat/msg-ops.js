@@ -45,16 +45,19 @@ var msgSel = null;   // { list, listId, picked: [元素] }
 var crSelectBar = document.getElementById('crSelectBar');
 function msgSelecting() { return !!msgSel; }
 
-// 能勾选的：消息行、撤回提示、拍一拍、操作卡片（都是列表的直接子元素，带 _msg）
+// 消息和报错提示都是列表的直接子元素。报错另有独立删除操作。
 function selectableEls(list) {
-  return Array.prototype.filter.call(list.children, function(el) { return !!el._msg; });
+  return Array.prototype.filter.call(list.children, function(el) { return !!(el._msg || el._deleteError); });
 }
 function paintSelectBar() {
   var n = msgSel ? msgSel.picked.length : 0;
   document.getElementById('crSelCount').textContent = '已选 ' + n + ' 条';
   document.getElementById('crSelDel').disabled = !n;
-  document.getElementById('crSelFav').disabled = !n;
-  var shot = document.getElementById('crSelShot'); if (shot) shot.disabled = !n;
+  var hasMessages = msgSel && msgSel.picked.some(function(el) { return !!el._msg; });
+  document.getElementById('crSelFav').disabled = !hasMessages;
+  document.getElementById('crSelForward').disabled = !hasMessages;
+  var shot = document.getElementById('crSelShot');
+  if (shot) shot.disabled = !hasMessages;
   var all = msgSel && n && n === selectableEls(msgSel.list).length;
   document.getElementById('crSelAll').textContent = all ? '全不选' : '全选';
 }
@@ -70,7 +73,7 @@ function enterMsgSelect(listId, firstEl) {
   var list = document.getElementById(listId);
   msgSel = { list: list, listId: listId, picked: [] };
   list.classList.add('cr-selecting');
-  if (firstEl && firstEl._msg) togglePick(firstEl, true);
+  if (firstEl && (firstEl._msg || firstEl._deleteError)) togglePick(firstEl, true);
   closeCrPlusPanel();
   if (typeof stkSuggest !== 'undefined') stkSuggest.classList.remove('open');
   crBottomBar.style.display = 'none';
@@ -106,7 +109,7 @@ function exitMsgSelect() {
     e.preventDefault();
     var el = e.target;
     while (el && el.parentNode !== list) el = el.parentNode;
-    if (!el || !el._msg) return;
+    if (!el || (!el._msg && !el._deleteError)) return;
     togglePick(el);
     paintSelectBar();
   }, true);
@@ -125,9 +128,12 @@ document.getElementById('crSelDone').addEventListener('click', exitMsgSelect);
 document.getElementById('crSelDel').addEventListener('click', function() {
   if (!msgSel || !msgSel.picked.length) return;
   var sel = msgSel, n = sel.picked.length;
-  openConfirm('删除选中的 ' + n + ' 条消息？删除后 TA 也不会再看到', function() {
+  var includesErrors = sel.picked.some(function(el) { return !!el._deleteError; });
+  var title = '删除选中的 ' + n + (includesErrors ? ' 条记录？' : ' 条消息？删除后 TA 也不会再看到');
+  openConfirm(title, function() {
     var hist = histOfList(sel.listId);
     sel.picked.forEach(function(el) {
+      if (el._deleteError) { el._deleteError(false); return; }
       var i = hist.indexOf(el._msg);
       if (i >= 0) hist.splice(i, 1);
     });
@@ -138,24 +144,74 @@ document.getElementById('crSelDel').addEventListener('click', function() {
   });
 });
 
-// 收藏：选中的几条合成一条「聊天记录」收藏（按聊天里的先后顺序）
-document.getElementById('crSelFav').addEventListener('click', function() {
-  if (!msgSel || !msgSel.picked.length) return;
+// 按原顺序整理选中的消息，供收藏和转发使用。
+function selectedChatRecord() {
   var char = charList[openingChatCharIdx] || {};
   var charName = char.charAlias || char.charName || '角色';
   var myName = resolveCharAccount(char).nickname || '我';
   var lines = [], images = [];
-  selectableEls(msgSel.list).filter(function(el) { return msgSel.picked.indexOf(el) >= 0; }).forEach(function(el) {
+  selectableEls(msgSel.list).filter(function(el) { return el._msg && msgSel.picked.indexOf(el) >= 0; }).forEach(function(el) {
     var m = el._msg;
     if (m.imgSrc && !m.recalled) images.push(m.imgSrc);
     var text = m.recalled ? '[撤回了一条消息]' : m.pat ? '[拍一拍]' : m.action ? '[操作]' : m.cal ? '[' + m.cal.kind + '] ' + m.cal.title : m.imgSrc ? '[图片]'
       : m.voice ? '[语音]' + (m.transcript ? ' ' + m.transcript : '') : String(m.content || '').replace(/〔译〕/, '\n（译）');
     if (m.role === 'assistant') text = fillMacros(text, char);
-    lines.push((m.role === 'user' ? myName : charName) + '：' + text);
+    var speaker = m.speaker && charList.find(function(c) { return c.id === m.speaker; });
+    lines.push((m.role === 'user' ? myName : speaker ? (speaker.charAlias || speaker.charName || '角色') : charName) + '：' + text);
   });
-  addFav({ kind: 'text', text: lines.join('\n'), images: images, author: '聊天记录',
-           source: '与 ' + charName + (msgSel.listId === 'dramaMsgList' ? ' 的剧情' : ' 的聊天'), time: Date.now() });
+  return { text: lines.join('\n'), images: images,
+    source: '与 ' + charName + (msgSel.listId === 'dramaMsgList' ? ' 的剧情' : ' 的聊天') };
+}
+
+document.getElementById('crSelFav').addEventListener('click', function() {
+  if (!msgSel || !msgSel.picked.some(function(el) { return el._msg; })) return;
+  addFav(Object.assign({ kind: 'text', author: '聊天记录', time: Date.now() }, selectedChatRecord()));
   exitMsgSelect();
+});
+
+var crForwardOverlay = document.getElementById('crForwardOverlay');
+var crForwardTarget = document.getElementById('crForwardTarget');
+closeOnBackdrop(crForwardOverlay);
+document.getElementById('crForwardCancel').addEventListener('click', function() {
+  crForwardOverlay.classList.remove('open');
+});
+document.getElementById('crSelForward').addEventListener('click', function() {
+  if (!msgSel || !msgSel.picked.some(function(el) { return el._msg; })) return;
+  crForwardTarget.replaceChildren();
+  var placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = '请选择';
+  crForwardTarget.appendChild(placeholder);
+  charList.forEach(function(c) {
+    if (!c || !c.id) return;
+    var option = document.createElement('option');
+    option.value = c.id;
+    option.textContent = c.charAlias || c.charName || '未命名';
+    crForwardTarget.appendChild(option);
+  });
+  crForwardOverlay.classList.add('open');
+});
+document.getElementById('crForwardForm').addEventListener('submit', function(event) {
+  event.preventDefault();
+  var index = charList.findIndex(function(c) { return c.id === crForwardTarget.value; });
+  if (index < 0 || !msgSel) return;
+  var record = selectedChatRecord();
+  if (!record.text) return;
+  var char = charList[index], hist = getChatHistory(index), time = Date.now();
+  hist.push({ role: 'user', content: '【转发聊天记录】\n' + record.source + '\n' + record.text, time: time });
+  record.images.forEach(function(src) {
+    hist.push({ role: 'user', content: '[图片消息]', imgSrc: src, time: time });
+  });
+  char.inChat = true;
+  char.chatTouchedAt = time;
+  saveCharList();
+  saveHistories();
+  crForwardOverlay.classList.remove('open');
+  var showingTarget = openingChatCharIdx === index && msgSel.listId === 'chatMsgList';
+  exitMsgSelect();
+  if (showingTarget) renderRoomLists(index);
+  renderChatCharList();
+  showToast('✓ 已转发', 'success');
 });
 
 // 离开聊天窗口、切换聊天 / 剧情时退出多选

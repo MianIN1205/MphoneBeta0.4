@@ -363,66 +363,37 @@ var keepAliveStatus = document.getElementById('keepAliveStatus');
 function paintKeepAliveStatus(message) {
   keepAliveStatus.textContent = message;
 }
-var keepAlivePausedByControl = false;
-function syncKeepAliveMedia(active) {
-  var session = navigator.mediaSession;
-  if (!session) return;
-  if (window.MediaMetadata) {
-    session.metadata = active ? new MediaMetadata({
-      title: '眠花糖机 · 后台保活',
-      artwork: [{ src: 'icons/icon.png', sizes: '512x512', type: 'image/png' }]
-    }) : null;
-  }
-  session.playbackState = active ? (keepAliveAudio.paused ? 'paused' : 'playing') : 'none';
-  [['play', function() {
-    keepAlivePausedByControl = false;
-    startKeepAlive();
-  }], ['pause', function() {
-    keepAlivePausedByControl = true;
-    keepAliveAudio.pause();
-    session.playbackState = 'paused';
-    paintKeepAliveStatus('保活已暂停，可以在系统播放器恢复，或重新打开保活开关。');
-  }]].forEach(function(item) {
-    try { session.setActionHandler(item[0], active ? item[1] : null); } catch (_) {}
-  });
-}
 function queueKeepAlive() {
-  if (!assistCfg.keepAlive || keepAlivePausedByControl || document.visibilityState !== 'visible') return;
+  if (!assistCfg.keepAlive || document.visibilityState !== 'visible') return;
   paintKeepAliveStatus('保活尚未运行，点一下页面可重试。');
   document.addEventListener('click', startKeepAlive, true);
 }
 function startKeepAlive() {
   document.removeEventListener('click', startKeepAlive, true);
-  if (!assistCfg.keepAlive || keepAlivePausedByControl || keepAlivePending) return;
+  if (!assistCfg.keepAlive || keepAlivePending) return;
   if (!keepAliveAudio) {
     keepAliveAudio = new Audio(keepAliveSoundUrl());
     keepAliveAudio.loop = true;
     keepAliveAudio.setAttribute('playsinline', '');
-    keepAliveAudio.addEventListener('pause', function() {
-      if (assistCfg.keepAlive && navigator.mediaSession) navigator.mediaSession.playbackState = 'paused';
-      queueKeepAlive();
-    });
+    keepAliveAudio.addEventListener('pause', queueKeepAlive);
     keepAliveAudio.addEventListener('error', queueKeepAlive);
   }
   keepAlivePending = Promise.resolve(keepAliveAudio.play()).then(function() {
     if (!assistCfg.keepAlive) return;
     if (keepAliveAudio.paused) { queueKeepAlive(); return; }
     paintKeepAliveStatus('保活运行中，系统仍可能暂停或回收页面。');
-    syncKeepAliveMedia(true);
   }).catch(queueKeepAlive).then(function() { keepAlivePending = null; });
 }
 function resumeKeepAlive() {
-  if (!assistCfg.keepAlive || keepAlivePausedByControl || document.visibilityState !== 'visible') return;
+  if (!assistCfg.keepAlive || document.visibilityState !== 'visible') return;
   startKeepAlive();
 }
 keepAliveOnInput.addEventListener('change', function() {
   assistCfg.keepAlive = this.checked;
   saveAssistCfg();
-  keepAlivePausedByControl = false;
   if (this.checked) { startKeepAlive(); return; }
   document.removeEventListener('click', startKeepAlive, true);
   if (keepAliveAudio) keepAliveAudio.pause();
-  syncKeepAliveMedia(false);
   paintKeepAliveStatus('让回复更容易在后台完成，会多耗一些电。');
 });
 document.addEventListener('visibilitychange', resumeKeepAlive);
