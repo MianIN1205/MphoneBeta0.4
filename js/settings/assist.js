@@ -345,7 +345,7 @@ if ('serviceWorker' in navigator) {
 })();
 
 // ---------- 后台保活 ----------
-// 一段 2 秒、音量极低（约 -70 dB）的噪声循环播放：人听不见，但系统会把应用当成「正在播放声音」，不会很快暂停
+// 循环播放低音量音轨，尽量延长页面在后台的运行时间。
 var keepAliveAudio = null;
 function keepAliveSoundUrl() {
   var rate = 8000, n = rate * 2;
@@ -355,46 +355,53 @@ function keepAliveSoundUrl() {
   v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
   v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
   str(36, 'data'); v.setUint32(40, n * 2, true);
-  for (var i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round((Math.random() * 2 - 1) * 10), true);
+  for (var i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round((Math.random() * 2 - 1) * 2), true);
   return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
 }
+var keepAlivePending = null;
+var keepAliveStatus = document.getElementById('keepAliveStatus');
+function paintKeepAliveStatus(message) {
+  keepAliveStatus.textContent = message;
+}
+function queueKeepAlive() {
+  if (!assistCfg.keepAlive || document.visibilityState !== 'visible') return;
+  paintKeepAliveStatus('保活尚未运行，点一下页面可重试。');
+  document.addEventListener('click', startKeepAlive, true);
+}
 function startKeepAlive() {
+  document.removeEventListener('click', startKeepAlive, true);
+  if (!assistCfg.keepAlive || keepAlivePending) return;
   if (!keepAliveAudio) {
     keepAliveAudio = new Audio(keepAliveSoundUrl());
     keepAliveAudio.loop = true;
     keepAliveAudio.setAttribute('playsinline', '');
+    keepAliveAudio.addEventListener('pause', queueKeepAlive);
+    keepAliveAudio.addEventListener('error', queueKeepAlive);
   }
-  if ('mediaSession' in navigator && window.MediaMetadata) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: '眠花糖机 后台运行中', artist: '后台保活', artwork: [{ src: 'icons/icon.png', sizes: '512x512', type: 'image/png' }] });
-  }
-  return keepAliveAudio.play();
+  keepAlivePending = Promise.resolve(keepAliveAudio.play()).then(function() {
+    if (!assistCfg.keepAlive) return;
+    if (keepAliveAudio.paused) { queueKeepAlive(); return; }
+    paintKeepAliveStatus('保活运行中，系统仍可能暂停或回收页面。');
+    if ('mediaSession' in navigator && window.MediaMetadata) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: '眠花糖机 后台运行中', artist: '后台保活', artwork: [{ src: 'icons/icon.png', sizes: '512x512', type: 'image/png' }] });
+    }
+  }).catch(queueKeepAlive).then(function() { keepAlivePending = null; });
 }
-function stopKeepAlive() {
-  if (keepAliveAudio) keepAliveAudio.pause();
-  if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
-}
-// 浏览器要求先点一下屏幕才能放声音：开着保活时，下一次点击屏幕就开始
-function armKeepAlive() {
-  if (!assistCfg.keepAlive || (keepAliveAudio && !keepAliveAudio.paused)) return;
-  document.addEventListener('pointerdown', function once() {
-    document.removeEventListener('pointerdown', once, true);
-    if (assistCfg.keepAlive) startKeepAlive().catch(function() {});
-  }, true);
+function resumeKeepAlive() {
+  if (!assistCfg.keepAlive || document.visibilityState !== 'visible') return;
+  startKeepAlive();
 }
 keepAliveOnInput.addEventListener('change', function() {
   assistCfg.keepAlive = this.checked;
   saveAssistCfg();
-  if (this.checked) {
-    startKeepAlive().then(function() { showToast('✓ 已开启后台保活', 'success'); },
-      function() { showToast('✗ 没能开始播放，点一下屏幕后会自动开始', 'error'); armKeepAlive(); });
-  } else {
-    stopKeepAlive();
-  }
+  if (this.checked) { startKeepAlive(); return; }
+  document.removeEventListener('click', startKeepAlive, true);
+  if (keepAliveAudio) keepAliveAudio.pause();
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
+  paintKeepAliveStatus('让回复更容易在后台完成，会多耗一些电。');
 });
-// 被其他声音打断、或回到前台时，继续保活
-document.addEventListener('visibilitychange', function() {
-  if (document.visibilityState === 'visible') armKeepAlive();
-});
+document.addEventListener('visibilitychange', resumeKeepAlive);
+window.addEventListener('pageshow', resumeKeepAlive);
 
 refreshAssistUI();
-armKeepAlive();
+resumeKeepAlive();

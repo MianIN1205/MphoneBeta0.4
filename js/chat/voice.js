@@ -250,7 +250,7 @@ function createVoiceBubble(m, list, empty) {
   }
 
   // 播放 / 停止
-  var _playing = false;
+  var _playing = false, playPending = false;
   var PLAY_SVG  = '<svg viewBox="0 0 16 16" width="12" height="12" fill="rgba(160,80,120,0.85)"><polygon points="3,2 14,8 3,14"/></svg>';
   var PAUSE_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" fill="rgba(160,80,120,0.85)"><rect x="2" y="2" width="4" height="12"/><rect x="10" y="2" width="4" height="12"/></svg>';
   playBtn.addEventListener('click', function(e) {
@@ -261,8 +261,20 @@ function createVoiceBubble(m, list, empty) {
       return;
     }
     function begin() {
-      audio.play().catch(function() {});
-      playBtn.innerHTML = PAUSE_SVG; _playing = true; startWaveAnim();
+      if (playPending) return;
+      playPending = true;
+      return Promise.resolve().then(function() {
+        return audio.play();
+      }).then(function() {
+        if (audio.paused || audio.ended) return;
+        playBtn.innerHTML = PAUSE_SVG;
+        _playing = true;
+        startWaveAnim();
+      }, function() {
+        showToast('语音播放失败，请再点一次播放。', 'plain');
+      }).then(function() {
+        playPending = false;
+      });
     }
     if (m.voice.src) { begin(); return; }
     if (m.voice._speaking) return;
@@ -300,7 +312,7 @@ function createVoiceBubble(m, list, empty) {
       }).catch(function() {});
     }).then(function() {
       saveHistories();
-      begin();
+      return begin();
     }).catch(function(err) {
       durEl.textContent = durStr;
       showToast('语音没读出来：' + (err && err.message ? err.message : '失败'), 'error');

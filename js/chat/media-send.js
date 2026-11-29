@@ -124,9 +124,11 @@ function sttEndpoint() {
 }
 function sttReady() { var e = sttEndpoint(); return !!(e.url && e.key); }
 
-// 把一段录音（dataURL）转成文字：先用语音识别接口；接口不支持（如 Gemini）时，改让聊天模型听写
+// 使用独立语音识别地址或密钥时，录音只发给这套配置。
 function sttTranscribe(src) {
+  var separate = !!(sttCfg.url || sttCfg.key);
   return sttTranscribeWhisper(src).catch(function(err) {
+    if (separate) throw err;
     var main = getApiCfg();
     if (!main.url || !main.key || !main.model) throw err;
     return sttTranscribeByChat(src).catch(function() { throw err; });
