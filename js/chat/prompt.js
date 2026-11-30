@@ -18,7 +18,7 @@ function splitRounds(hist) {
 // 角色名下面那行小字：角色在聊天回复里写 <签名>…</签名> 就更新，没写过时用默认的
 var CHAT_SUB_DEFAULT = '嗯嗯你说我在听';
 function paintChatSubTitle(char) {
-  if (char && char.isGroup && typeof groupMembers === 'function') { document.getElementById('chatRoomSubTitle').textContent = groupMembers(char).map(groupLabel).join('、'); return; }
+  if (char && char.isGroup && typeof groupMembers === 'function') { document.getElementById('chatRoomSubTitle').textContent = groupMembers(char).map(function(member) { return groupNick(char, member); }).join('、'); return; }
   document.getElementById('chatRoomSubTitle').textContent = (char && char.headStatus) || CHAT_SUB_DEFAULT;
 }
 
@@ -153,17 +153,26 @@ function statusRulesFor(char, drama) {
 function charPromptName(char) {
   return char.builtinAssistant && typeof MIANIN_NAME !== 'undefined' ? MIANIN_NAME : (char.charName || '').trim() || (char.charAlias || '').trim();
 }
-function fillMacros(text, char) {
+function fillMacros(text, char, group, names) {
   if (!text) return text;
   char = char || {};
+  if (char.isGroup && typeof groupFill === 'function') return groupFill(char, text);
   var charName = charPromptName(char) || '角色';
+  var alias = (char.charAlias || '').trim();
+  names = names || {
+    char: charName,
+    '备注': alias,
+    '群昵称': group && typeof groupNick === 'function' ? groupNick(group, char) : (alias || charName)
+  };
   var userName = (typeof resolveCharAccount === 'function' && resolveCharAccount(char).nickname) || '用户';
   return String(text)
     .replace(/\{\{\/\/[\s\S]*?\}\}/g, '')
     .replace(/\{\{\s*trim\s*\}\}/gi, '')
     .replace(/\{\{\s*newline\s*\}\}/gi, '\n')
-    .replace(/\{\{\s*char\s*\}\}|<BOT>/gi, charName)
-    .replace(/\{\{\s*user\s*\}\}|<USER>/gi, userName);
+    .replace(/\{\{\s*(char|user|备注|群昵称)\s*\}\}|<(BOT|USER)>/gi, function(_, key, legacy) {
+      var name = key ? key.toLowerCase() : (legacy.toUpperCase() === 'BOT' ? 'char' : 'user');
+      return name === 'user' ? userName : names[name];
+    });
 }
 
 // 剧情回复的格式要求：最后写一句隐藏的前情。聊天窗口靠它知道剧情空间发生了什么，剧情太长时也用它代替省略的原文

@@ -132,7 +132,7 @@ function renderChatCharList() {
     var lastEl = document.createElement('div');
     lastEl.className = 'chat-char-card-last';
     var chatHist = chatHistories[char.id] || [];
-    lastEl.textContent = msgPreviewText(chatHist[chatHist.length - 1]);   // 第一行一直是聊天的最后一条
+    lastEl.textContent = msgPreviewText(chatHist[chatHist.length - 1], char);   // 第一行一直是聊天的最后一条
 
     info.appendChild(head);
     info.appendChild(lastEl);
@@ -140,7 +140,7 @@ function renderChatCharList() {
     if (dNew) {
       var dEl = document.createElement('div');
       dEl.className = 'chat-char-card-drama';
-      dEl.textContent = '[剧情]：' + msgPreviewText(dNew);
+      dEl.textContent = '[剧情]：' + msgPreviewText(dNew, char);
       info.appendChild(dEl);
     }
     card.appendChild(av);

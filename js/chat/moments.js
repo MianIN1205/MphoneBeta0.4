@@ -35,7 +35,7 @@ function momentLatestPost(char) {
 // 有没有新东西：签名换了的时间、最新动态的时间，比上次点开晚
 function momentNewAt(char) {
   var post = momentLatestPost(char);
-  return Math.max(char.headStatusAt || 0, char.charBioAt || 0, (post && post.time) || 0);
+  return Math.max(char.headStatusAt || 0, char.charBioAt || 0, (post && post.time > feedSeenAt && post.time) || 0);
 }
 function momentHasNew(char) { var t = momentNewAt(char); return t > 0 && t > (momentSeen[char.id] || 0); }
 
@@ -74,7 +74,7 @@ function openMoment(c) {
   var post = momentLatestPost(c), pb = box.querySelector('.moment-card-post');
   momentPostId = post ? post.id : '';
   pb.style.display = post ? '' : 'none';
-  var postIsNew = !!post && post.time > seen;
+  var postIsNew = !!post && post.time > Math.max(seen, feedSeenAt);
   box.querySelector('[data-moment-update="bio"]').hidden = !(c.charBioAt > seen);
   box.querySelector('[data-moment-update="status"]').hidden = !(c.headStatusAt > seen);
   box.querySelector('[data-moment-update="post"]').hidden = !postIsNew;
@@ -86,6 +86,7 @@ function openMoment(c) {
   document.getElementById('momentOverlay').classList.add('open');
   momentSeen[c.id] = Date.now();
   mphoneStore.save('mphone_moment_seen', momentSeen);
+  paintFeedDot();
   renderMoments();
 }
 function closeMoment() { document.getElementById('momentOverlay').classList.remove('open'); momentCur = null; momentPostId = ''; }

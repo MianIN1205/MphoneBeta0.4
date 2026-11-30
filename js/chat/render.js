@@ -105,7 +105,11 @@ function setBubbleHtml(bubble, html) {
 // isChat：聊天窗口里，角色用 *星号* 包住的动作描写拿到气泡外面，显示成灰色斜体小字（气泡里只留说的话）
 function setBubbleText(bubble, content, isAi, isChat) {
   content = String(content || '');
-  if (isAi) content = fillMacros(content, charList[openingChatCharIdx]);
+  if (isAi) {
+    var roomChar = charList[openingChatCharIdx];
+    var speaker = roomChar && roomChar.isGroup && crRowSpeaker ? charList[findCharIdx(crRowSpeaker)] : null;
+    content = speaker ? fillMacros(content, speaker, roomChar) : fillMacros(content, roomChar);
+  }
   if (msgHtmlLike(content)) { bubble.classList.remove('cr-action-only'); setBubbleHtml(bubble, content); return; }
   bubble.classList.remove('cr-html-bubble');
   var i = isAi ? content.indexOf('〔译〕') : -1;

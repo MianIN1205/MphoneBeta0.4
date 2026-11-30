@@ -45,12 +45,12 @@ paintCharAvatar = function(el, char) {
 };
 // 列表、横幅、通知里的预览：前面带上是谁说的
 var _msgPreviewTextOne = msgPreviewText;
-msgPreviewText = function(m) {
+msgPreviewText = function(m, group) {
   var t = _msgPreviewTextOne(m);
   if (m && m.whisperChat) return '[悄悄话]';
   if (m && m.speaker && m.role === 'assistant' && !m.recalled) {
     var c = charList[findCharIdx(m.speaker)];
-    if (c) t = groupLabel(c) + '：' + t;
+    if (c) t = groupNick(group, c) + '：' + t;
   }
   return t;
 };
@@ -62,7 +62,12 @@ function groupNowText() {
 }
 // {{char}} 换成群里所有角色的名字
 function groupFill(g, text) {
-  return fillMacros(text, { charAlias: groupMembers(g).map(groupLabel).join('、'), userAccountUid: g.userAccountUid });
+  var members = groupMembers(g);
+  return fillMacros(text, { userAccountUid: g.userAccountUid }, null, {
+    char: members.map(function(c) { return charPromptName(c) || '角色'; }).join('、') || '角色',
+    '备注': members.map(function(c) { return (c.charAlias || '').trim(); }).filter(Boolean).join('、'),
+    '群昵称': members.map(function(c) { return groupNick(g, c); }).join('、')
+  });
 }
 function buildGroupMsgs(g, history, preview) {
   var isDrama = !!(history && typeof dramaHistories !== 'undefined' && dramaHistories[g.id] === history);
@@ -71,9 +76,9 @@ function buildGroupMsgs(g, history, preview) {
   var roster = members.map(function(c) {
     var persona = c.builtinAssistant && typeof MIANIN_PERSONA !== 'undefined' ? MIANIN_PERSONA : c.charPersona;
     var tags = (groupAdmins(g).indexOf(c.id) >= 0 ? '（群管理员）' : '') + (groupMuteUntil(g, c.id) ? '（正在被禁言，' + new Date(groupMuteUntil(g, c.id)).getHours() + ':' + pad(new Date(groupMuteUntil(g, c.id)).getMinutes()) + ' 以前不能发言）' : '');
-    var nick = groupNick(g, c) !== groupLabel(c) ? '（群昵称：' + groupNick(g, c) + '）' : '';
+    var displayName = groupNick(g, c), realName = charPromptName(c);
     var honor = groupHonor(g, c) ? '（头衔：' + groupHonor(g, c) + '）' : '';
-    var s = '【' + groupLabel(c) + '】' + nick + honor + tags + '\n' + (persona ? fillMacros(persona, c) : '（没有写人设）');
+    var s = '【' + displayName + '】' + (realName && realName !== displayName ? '（本名：' + realName + '）' : '') + honor + tags + '\n' + (persona ? fillMacros(persona, c, g) : '（没有写人设）');
     if ((c.selfFacts || []).length) s += '\n聊天里补充过的设定：' + c.selfFacts.join('；');
     if (c.userNickname) s += '\nTA 对{{user}}的称呼：' + c.userNickname;
     var imp = typeof impressionFor === 'function' ? impressionFor(c.userImpressions, acc.uid) : '';
@@ -81,7 +86,7 @@ function buildGroupMsgs(g, history, preview) {
     return s;
   }).join('\n\n');
   var userInfo = (acc.nickname ? '名字：' + acc.nickname + '\n' : '') + (acc.persona ? '人设：\n' + acc.persona + '\n' : '');
-  var names = members.map(groupLabel);
+  var names = members.map(function(c) { return groupNick(g, c); });
   var msgs = [{ role: 'system', content: groupFill(g, (MPHONE_FICTION_NOTE + (sys ? '\n\n' + sys : '')).trim()) }];
   msgs.push({ role: 'system', content: groupFill(g,
     (isDrama
@@ -171,7 +176,7 @@ function buildGroupMsgs(g, history, preview) {
   hist.forEach(function(m, i) {
     if (m.role === 'assistant') {
       var who = m.speaker ? charList[findCharIdx(m.speaker)] : null;
-      var line = m.whisperChat ? msgTextForAI(m) : (isDrama && !who ? msgTextForAI(m) : (who ? groupLabel(who) : names[0] || '群友') + '：' + msgTextForAI(m));
+      var line = m.whisperChat ? msgTextForAI(m) : (isDrama && !who ? msgTextForAI(m) : (who ? groupNick(g, who) : names[0] || '群友') + '：' + msgTextForAI(m));
       var last = out[out.length - 1];
       var media = preview && !m.recalled ? promptPreviewMedia(m) : null;
       if (last && last.role === 'assistant' && !media && !last.previewMedia) last.content += '\n' + line;
@@ -257,7 +262,7 @@ function groupModRule(g) {
 }
 function groupModTag(g, actorId, kind, attrs) {
   var who = (String(attrs).match(/对象\s*=\s*["“「]([^"”」]+)/) || [])[1];
-  var target = who && groupMembers(g).filter(function(c) { return [c.charAlias, c.charName, groupLabel(c)].indexOf(who.trim()) >= 0; })[0];
+  var target = who && groupMembers(g).filter(function(c) { return [c.charAlias, c.charName, groupLabel(c), groupNick(g, c)].indexOf(who.trim()) >= 0; })[0];
   if (!target) return;
   if (kind === '禁言') groupSetMute(g, actorId, target.id, Math.min(30 * 1440, Math.max(1, parseInt((String(attrs).match(/分钟\s*=\s*["“「]?(\d+)/) || [])[1], 10) || 10)));
   else groupSetMute(g, actorId, target.id, 0);
@@ -274,7 +279,7 @@ function groupDramaRules(g) {
     '在回复的最后另起一行写 <前情>用一句话概括这一幕（30 字以内，第三人称，写清楚谁做了什么）</前情>。这一行不会显示出来。' + illus) }];
 }
 function groupFormatRules(g) {
-  var names = groupSpeakers(g).map(groupLabel);   // 被禁言的不能说话
+  var names = groupSpeakers(g).map(function(c) { return groupNick(g, c); });   // 被禁言的不能说话
   var cc = groupChatCfg(g);
   var langLine = cc.lang ? '这个群里大家用' + cc.lang + '说话。' : '';
   var trLine = cc.translate ? '每条消息的外语正文后另起一行，以「〔译〕」开头给出中文翻译。' : '';
@@ -282,7 +287,7 @@ function groupFormatRules(g) {
     '【群聊回复格式】接着群里的聊天往下说：不是每个人每次都要开口，谁会接这个话题谁就说，一共 ' + groupReplyN(g) + ' 条，像真的群聊一样有来有回、有人插话。' +
     '每条单独一行，开头写说话人的名字和冒号（名字只能是：' + names.join('、') + '），比如：\n' +
     names.slice(0, 2).map(function(n, i) { return n + '：' + (i ? '我在我在！' : '在吗。'); }).join('\n') +
-    '\n' + (typeof gpTagRule === 'function' ? gpTagRule() : '') + groupModRule(g) + groupWhisperRule(g) + (groupPatOn(g) ? '\n有人拍了拍某个成员时，被拍的人若想回拍，在自己那一行写 <拍一拍/>，表示拍了拍{{user}}。很少用，不要每轮都拍。' : '') + '\n骰子、猜拳和正反硬币按自己的性子决定发不发，不是每个人都要发。想发的人夹在自己的话中间，单独一行写 <骰子/>、<猜拳/> 或 <硬币/>，小手机会给这个人随机一个结果。不要自己写点数，也不要写自己出了石头、剪刀、布，或自己写 YES 还是 NO。\n同一个人连着说几句可以写在一行里，每句照常写标点，小手机会按句子分成气泡。像平时发微信一样说话，口语、短句；' + (groupActionOn(g) ? '想写动作、神态时用 *星号* 包起来放在那个人那一行里（会显示成灰色小字），不写旁白和括号说明' : '不写旁白、动作描写和括号说明') + '，不替{{user}}说话。' + langLine + trLine) }];
+    '\n行首的名字用于标记是谁在说话。正文按角色之间平时的称呼来写：已经知道对方本名的，可以照关系和语境叫本名，也可以用熟悉的称呼；只认识群昵称的人就用群昵称。\n' + (typeof gpTagRule === 'function' ? gpTagRule() : '') + groupModRule(g) + groupWhisperRule(g) + (groupPatOn(g) ? '\n有人拍了拍某个成员时，被拍的人若想回拍，在自己那一行写 <拍一拍/>，表示拍了拍{{user}}。很少用，不要每轮都拍。' : '') + '\n骰子、猜拳和正反硬币按自己的性子决定发不发，不是每个人都要发。想发的人夹在自己的话中间，单独一行写 <骰子/>、<猜拳/> 或 <硬币/>，小手机会给这个人随机一个结果。不要自己写点数，也不要写自己出了石头、剪刀、布，或自己写 YES 还是 NO。\n同一个人连着说几句可以写在一行里，每句照常写标点，小手机会按句子分成气泡。像平时发微信一样说话，口语、短句；' + (groupActionOn(g) ? '想写动作、神态时用 *星号* 包起来放在那个人那一行里（会显示成灰色小字），不写旁白和括号说明' : '不写旁白、动作描写和括号说明') + '，不替{{user}}说话。' + langLine + trLine) }];
 }
 
 // ---------- 成员各用自己的模型（群设置里开，参考别的小手机）：一个个人单独问一遍，后面的人看得到前面的人刚说了什么 ----------
@@ -296,7 +301,7 @@ function groupSoloText(g, hist, signal) {
       var cfg = getApiCfg(c);
       if (!cfg.url || !cfg.key || !cfg.model) cfg = getApiCfg(g);
       cfg.cot = 'off';
-      var name = groupLabel(c);
+      var name = groupNick(g, c);
       var msgs = buildGroupMsgs(g, hist).concat(groupFormatRules(g));
       if (acc) msgs.push({ role: 'assistant', content: acc.trim() });
       msgs.push(activityAsk('这一次只写「' + name + '」一个人在群里要说的话（接着上面大家刚说的往下），每行以「' + name + '：」开头，0～3 条；按 TA 自己的性格来，觉得不用开口就只输出一个字：无。'));
@@ -330,10 +335,12 @@ function groupCommitReply(g, hist, raw, list) {
   raw = raw.replace(/<拍一拍\s*\/?>(\s*<\/拍一拍>)?/g, function() { plays.push(['拍一拍', '', '']); return '\u0001P' + (plays.length - 1) + '\u0001'; });
   raw = raw.replace(/<(骰子|猜拳|硬币)\s*\/?>(\s*<\/\1>)?/g, function(_, name) { plays.push([name, '', '']); return '\u0001P' + (plays.length - 1) + '\u0001'; });
   raw = raw.replace(/<status>[\s\S]*?(<\/status>|$)/gi, '').replace(/<([一-鿿A-Za-z]+)[^>]*>[\s\S]*?<\/\1>/g, '').replace(/<[一-鿿]+[^>]*\/>/g, '');
-  var members = groupMembers(g), byName = {};
+  var members = groupMembers(g), byName = Object.create(null);
   members.forEach(function(c) {
     [c.charAlias, c.charName, groupLabel(c), groupNick(g, c)].concat(c.builtinAssistant && typeof MIANIN_NAME !== 'undefined' ? [MIANIN_NAME] : []).forEach(function(n) { if (n) byName[String(n).trim()] = c.id; });
   });
+  // 群昵称优先于其他成员的本名或备注。
+  members.forEach(function(c) { byName[groupNick(g, c)] = c.id; });
   var userName = resolveCharAccount(g).nickname || '';
   var segs = [], cur = null, skip = false;
   splitReplyParts(raw).join('\n').split('\n').forEach(function(line) {

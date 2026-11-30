@@ -217,7 +217,7 @@ function notifyNewMessages(char, added) {
   if (!notifyReady() || document.visibilityState === 'visible' || !char || !added || !added.length) return;
   playMsgSound();
   var last = added[added.length - 1];
-  var body = msgPreviewText(last) + (added.length > 1 ? '（共 ' + added.length + ' 条）' : '');
+  var body = msgPreviewText(last, char) + (added.length > 1 ? '（共 ' + added.length + ' 条）' : '');
   var tb = notifyTitleBody(char.charAlias || char.charName || '新消息', body);
   showSystemNotification(tb[0], tb[1],
     { icon: notifyIcon(char), tag: 'chat-' + char.id, renotify: true, data: { open: 'chat', charId: char.id } });
@@ -259,7 +259,7 @@ function showInAppNotice(char, added, target) {
   paintCharAvatar(inappNotice.querySelector('.inapp-av'), char);
   inappNotice.querySelector('.inapp-name').textContent = char.charAlias || char.charName || '新消息';
   var last = added[added.length - 1];
-  inappNotice.querySelector('.inapp-text').textContent = fillMacros(msgPreviewText(last), char);   // 不写「共几条」（用户要的）
+  inappNotice.querySelector('.inapp-text').textContent = fillMacros(msgPreviewText(last, char), char);   // 不写「共几条」（用户要的）
   inappNotice._charId = char.id;
   inappNotice.classList.add('show');
   clearTimeout(inappTimer);

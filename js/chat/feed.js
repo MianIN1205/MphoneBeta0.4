@@ -6,6 +6,35 @@
 // 动态数据：[{ id, author: { type: 'user' | 'char', id, name, avatar }, text, images: [], textImgs: [文字图描述], time,
 //             visibleTo: [角色 id]（仅用户动态）, likes: [author], comments: [{ id, author, text, time, replyTo: author | null, replyToCommentId }] }]
 var feedPosts = mphoneStore.load('mphone_feed', []);
+var feedSeenAt = mphoneStore.load('mphone_feed_seen_at', null);
+if (feedSeenAt === null) {
+  feedSeenAt = Date.now();
+  mphoneStore.save('mphone_feed_seen_at', feedSeenAt);
+}
+var feedTab = document.querySelector('.chat-tab-item[data-tab="feed"]');
+
+function paintFeedDot() {
+  var unread = feedPosts.some(function(post) {
+    if (!post.author || post.author.type !== 'char') return false;
+    var seenInMoment = typeof momentSeen !== 'undefined' ? momentSeen[post.author.id] || 0 : 0;
+    return post.time > Math.max(feedSeenAt, seenInMoment);
+  });
+  feedTab.classList.toggle('has-new-feed', unread);
+  feedTab.setAttribute('aria-label', unread ? '动态，有新动态' : '动态');
+}
+onMphoneReady(paintFeedDot);
+
+function syncFeedReadState() {
+  var visible = feedTab.classList.contains('active') &&
+    document.getElementById('appChat').classList.contains('active') &&
+    !document.getElementById('appChatRoom').classList.contains('active');
+  if (visible && feedPosts.some(function(post) { return post.time > feedSeenAt; })) {
+    feedSeenAt = Date.now();
+    mphoneStore.save('mphone_feed_seen_at', feedSeenAt);
+    if (typeof renderMoments === 'function') renderMoments();
+  }
+  paintFeedDot();
+}
 var feedList          = document.getElementById('feedList');
 var feedMoreBtn       = document.getElementById('feedMoreBtn');
 var feedPopup         = document.getElementById('feedPopup');
@@ -104,6 +133,7 @@ function textImgDataUrl(text) {
 
 // ---------- 渲染 ----------
 function renderFeed() {
+  syncFeedReadState();
   var me = getMineAccount();
   // 横幅：主账号头像、昵称，以及自定义背景
   var bannerAv = document.querySelector('.feed-banner-avatar');
