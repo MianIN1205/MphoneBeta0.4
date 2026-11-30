@@ -591,16 +591,15 @@ function openPrivateCallScreen(ctx, mode) {
       video.srcObject = stream; camera = stream; markCamera(true);
       if (!video.paused) return;
       await video.play();
-      if (!closed && attempt === cameraRequest) hint.textContent = frameOption.checked ? '发送时只附上当前一帧画面。' : '镜头仅在本机预览。';
+      if (!closed && !busy && attempt === cameraRequest) hint.textContent = frameOption.checked ? '发送时只附上当前一帧画面。' : '镜头仅在本机预览。';
     } catch (_) {
       if (closed || attempt !== cameraRequest) return;
       stopCamera();
-      hint.textContent = '摄像头不可用，可以继续语音或文字';
+      if (!busy) hint.textContent = '摄像头不可用，可以继续语音或文字';
     }
   }
   function stopCamera() {
     cameraRequest++; stop(camera); camera = null; video.srcObject = null; markCamera(false);
-    hint.textContent = '摄像头关着';
   }
   hint.textContent = mode === 'video' ? '摄像头关着。要发给 TA 再打开。' : '可以录音，也可以用文字聊天';
   if (mode === 'video') {
@@ -656,7 +655,7 @@ function openPrivateCallScreen(ctx, mode) {
         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
         showVirtual(canvas.toDataURL('image/jpeg', .82), '虚拟图片');
         if (!cameraPanel.hidden) toggleCameraPanel();
-        hint.textContent = '下一次发送会附上所选的静态图片。';
+        if (!busy) hint.textContent = '下一次发送会附上所选的静态图片。';
       } catch (_) { hint.textContent = '这张图片打不开，请换一张。'; }
     };
     var stage = d.querySelector('.private-call-stage'), drag = null;
@@ -923,7 +922,7 @@ function openPrivateCallScreen(ctx, mode) {
       if (closed || (automatic && (epoch !== autoEpoch || helpDialog.open || !optionsPanel.hidden || !cameraPanel.hidden || d.hidden || document.hidden))) return;
       if (!text && !voice && !frames.length && !sceneText) { hint.textContent = '暂未取得画面，可以先打字或稍后再试。'; return; }
       var mine = { who: '我', text: typed, transcript: voice && !typed ? text : '', audio: voice || '', audioMs: voice ? takeMs : 0, sceneText: sceneText };
-      var row = paint(mine.who, [mine.text || mine.transcript, mine.sceneText && '文字画面：' + mine.sceneText].filter(Boolean).join('\n') || (frames.length ? '附带 ' + frames.length + ' 张画面' : ''), mine.audio);
+      var row = paint(mine.who, [mine.text || mine.transcript, mine.sceneText && '文字画面：' + mine.sceneText].filter(Boolean).join('\n') , mine.audio);
       var thumbnails = [];
       queuedTurns.push({ turn: turn, line: mine, frames: frames, thumbnails: thumbnails, row: row });
       frames.forEach(function(src) {
@@ -1032,6 +1031,7 @@ function openPrivateCallScreen(ctx, mode) {
         } catch (_) {}
         return '';
       }).trim();
+      reply = reply.replace(/<记忆(?=[\s>])[^>]*>[\s\S]*?(?:<\/记忆\s*>|$)/g, '').trim();
       if (!reply) throw new Error('没有回复');
       var theirs = { who: name, text: reply };
       batch.forEach(function(item) {
@@ -1048,7 +1048,7 @@ function openPrivateCallScreen(ctx, mode) {
       conversation.push({ role: 'assistant', content: reply });
       var replyLine = paint(name, reply);
       hint.textContent = '可以继续说话或打字。';
-      if (ttsCfg.key) {
+      if (ctx.char.chatCfg?.voiceApi && ttsActive().key) {
         try {
           var blob = await ttsSynthesize(reply, '', null, ctx.char);
           theirs.audio = await callMediaDataUrl(blob);

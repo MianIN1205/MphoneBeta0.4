@@ -528,7 +528,7 @@ function buildMsgs(idx, histOverride, historySession, preview, callScene, callHi
     var dailyRecall = memoryConfig.on && memoryConfig.read && !recalledText ? memDayRecall(char, lookupHistory || fullHistory, history) : '';
     var dailyRule = memDayRule(char, lookupHistory || fullHistory);
     if (dailyRecall) msgs.push({ role: 'system', content: dailyRecall });
-    if (dailyRule) msgs.push({ role: 'system', content: dailyRule });
+    if (dailyRule && !callScene) msgs.push({ role: 'system', content: dailyRule });
   }
 
   // ── buildMsgs 第四段：世界书 + 预设条目 ──

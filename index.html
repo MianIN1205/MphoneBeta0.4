@@ -23,6 +23,7 @@
       background: linear-gradient(160deg, #FFE6EF 0%, #F6E7F6 48%, #DFE7FB 100%);
       transition: opacity 0.18s ease;
     }
+    #bootSplash[hidden] { display: none; }
     #bootSplash.hide { opacity: 0; pointer-events: none; }
     /* logo 沿着轮廓发一圈柔柔的白光，再带一点淡紫的影子，和渐变背景分开层次 */
     #bootSplash img {
@@ -33,54 +34,54 @@
     #bootSplash .boot-sub { font-size: 12px; letter-spacing: 1px; color: #a594b0; }
   </style>
   <!-- 样式：按功能分在 core / desk / settings / chat / char / prompt 文件夹里；顺序不能乱（后面的覆盖前面的） -->
-  <link rel="stylesheet" href="css/core/base.css?v=194">
-  <link rel="stylesheet" href="css/core/app-screen.css?v=194">
-  <link rel="stylesheet" href="css/core/controls.css?v=194">
-  <link rel="stylesheet" href="css/core/avatar.css?v=194">
-  <link rel="stylesheet" href="css/core/image-picker.css?v=194">
-  <link rel="stylesheet" href="css/desk/statusbar.css?v=194">
-  <link rel="stylesheet" href="css/desk/desktop.css?v=194">
-  <link rel="stylesheet" href="css/desk/iconsets.css?v=194">
-  <link rel="stylesheet" href="css/desk/widgets.css?v=194">
-  <link rel="stylesheet" href="css/desk/appearance.css?v=194">
-  <link rel="stylesheet" href="css/desk/bookshelf.css?v=194">
-  <link rel="stylesheet" href="css/settings/settings.css?v=194">
-  <link rel="stylesheet" href="css/settings/mcp.css?v=194">
-  <link rel="stylesheet" href="css/desk/desk-apps.css?v=194">
-  <link rel="stylesheet" href="css/desk/memory-lib.css?v=194">
-  <link rel="stylesheet" href="css/core/dialogs.css?v=194">
-  <link rel="stylesheet" href="css/chat/tabs.css?v=194">
-  <link rel="stylesheet" href="css/chat/header.css?v=194">
-  <link rel="stylesheet" href="css/chat/contacts.css?v=194">
-  <link rel="stylesheet" href="css/chat/list.css?v=194">
-  <link rel="stylesheet" href="css/chat/new-chat.css?v=194">
-  <link rel="stylesheet" href="css/chat/feed.css?v=194">
-  <link rel="stylesheet" href="css/char/settings.css?v=194">
-  <link rel="stylesheet" href="css/chat/mine.css?v=194">
-  <link rel="stylesheet" href="css/chat/room.css?v=194">
-  <link rel="stylesheet" href="css/chat/messages.css?v=194">
-  <link rel="stylesheet" href="css/chat/msg-menu.css?v=194">
-  <link rel="stylesheet" href="css/chat/msg-ops.css?v=194">
-  <link rel="stylesheet" href="css/chat/calendar.css?v=194">
-  <link rel="stylesheet" href="css/chat/quick-bar.css?v=194">
-  <link rel="stylesheet" href="css/chat/status-panel.css?v=194">
-  <link rel="stylesheet" href="css/chat/stickers.css?v=194">
-  <link rel="stylesheet" href="css/char/look.css?v=194">
-  <link rel="stylesheet" href="css/char/assistant.css?v=194">
-  <link rel="stylesheet" href="css/prompt/prompt.css?v=194">
-  <link rel="stylesheet" href="css/desk/pet.css?v=194">
-  <link rel="stylesheet" href="css/chat/file-send.css?v=194">
-  <link rel="stylesheet" href="css/chat/peek.css?v=194">
-  <link rel="stylesheet" href="css/desk/places.css?v=194">
-  <link rel="stylesheet" href="css/desk/blindbox.css?v=194">
-  <link rel="stylesheet" href="css/chat/group.css?v=194">
-  <link rel="stylesheet" href="css/desk/books.css?v=194">
-  <link rel="stylesheet" href="css/desk/pair-notes.css?v=194">
-  <link rel="stylesheet" href="css/desk/tarot.css?v=194">
+  <link rel="stylesheet" href="css/core/base.css?v=195">
+  <link rel="stylesheet" href="css/core/app-screen.css?v=195">
+  <link rel="stylesheet" href="css/core/controls.css?v=195">
+  <link rel="stylesheet" href="css/core/avatar.css?v=195">
+  <link rel="stylesheet" href="css/core/image-picker.css?v=195">
+  <link rel="stylesheet" href="css/desk/statusbar.css?v=195">
+  <link rel="stylesheet" href="css/desk/desktop.css?v=195">
+  <link rel="stylesheet" href="css/desk/iconsets.css?v=195">
+  <link rel="stylesheet" href="css/desk/widgets.css?v=195">
+  <link rel="stylesheet" href="css/desk/appearance.css?v=195">
+  <link rel="stylesheet" href="css/desk/bookshelf.css?v=195">
+  <link rel="stylesheet" href="css/settings/settings.css?v=195">
+  <link rel="stylesheet" href="css/settings/mcp.css?v=195">
+  <link rel="stylesheet" href="css/desk/desk-apps.css?v=195">
+  <link rel="stylesheet" href="css/desk/memory-lib.css?v=195">
+  <link rel="stylesheet" href="css/core/dialogs.css?v=195">
+  <link rel="stylesheet" href="css/chat/tabs.css?v=195">
+  <link rel="stylesheet" href="css/chat/header.css?v=195">
+  <link rel="stylesheet" href="css/chat/contacts.css?v=195">
+  <link rel="stylesheet" href="css/chat/list.css?v=195">
+  <link rel="stylesheet" href="css/chat/new-chat.css?v=195">
+  <link rel="stylesheet" href="css/chat/feed.css?v=195">
+  <link rel="stylesheet" href="css/char/settings.css?v=195">
+  <link rel="stylesheet" href="css/chat/mine.css?v=195">
+  <link rel="stylesheet" href="css/chat/room.css?v=195">
+  <link rel="stylesheet" href="css/chat/messages.css?v=195">
+  <link rel="stylesheet" href="css/chat/msg-menu.css?v=195">
+  <link rel="stylesheet" href="css/chat/msg-ops.css?v=195">
+  <link rel="stylesheet" href="css/chat/calendar.css?v=195">
+  <link rel="stylesheet" href="css/chat/quick-bar.css?v=195">
+  <link rel="stylesheet" href="css/chat/status-panel.css?v=195">
+  <link rel="stylesheet" href="css/chat/stickers.css?v=195">
+  <link rel="stylesheet" href="css/char/look.css?v=195">
+  <link rel="stylesheet" href="css/char/assistant.css?v=195">
+  <link rel="stylesheet" href="css/prompt/prompt.css?v=195">
+  <link rel="stylesheet" href="css/desk/pet.css?v=195">
+  <link rel="stylesheet" href="css/chat/file-send.css?v=195">
+  <link rel="stylesheet" href="css/chat/peek.css?v=195">
+  <link rel="stylesheet" href="css/desk/places.css?v=195">
+  <link rel="stylesheet" href="css/desk/blindbox.css?v=195">
+  <link rel="stylesheet" href="css/chat/group.css?v=195">
+  <link rel="stylesheet" href="css/desk/books.css?v=195">
+  <link rel="stylesheet" href="css/desk/pair-notes.css?v=195">
+  <link rel="stylesheet" href="css/desk/tarot.css?v=195">
 </head>
 <body class="phone-fullscreen">
   <!-- 载入页：脚本全部加载完后淡出（见 js/core/boot.js） -->
-  <div id="bootSplash">
+  <div id="bootSplash" hidden>
     <img src="icons/logo.png" alt="">
     <div class="boot-name">眠花糖机 · Muse</div>
     <div class="boot-sub" id="bootSub">正在醒来…</div>
@@ -111,7 +112,9 @@
       document.getElementById('bootSub').textContent = t[Math.floor(Math.random() * t.length)];
       var on = false;
       try { on = mphoneLocal.getItem('mphoneBootSplash') === '1'; } catch (e) {}
-      if (!on) { var bs = document.getElementById('bootSplash'); bs.parentNode.removeChild(bs); }   // 关着时整个不要（用户要的），连底色也不留
+      var splash = document.getElementById('bootSplash');
+      if (on) splash.hidden = false;
+      else splash.remove();
     })();
   </script>
   <div class="phone fullscreen">
@@ -4957,7 +4960,7 @@
   </div>
 
   <!-- 程序入口：先准备存储，再按顺序加载 js/ 里的各功能脚本 -->
-  <script src="js/core/store.js?v=194" defer></script>
-  <script src="js/core/boot.js?v=194" defer></script>
+  <script src="js/core/store.js?v=195" defer></script>
+  <script src="js/core/boot.js?v=195" defer></script>
 </body>
 </html>
