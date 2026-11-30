@@ -442,7 +442,7 @@ function buildCharExtra(char) {
   return extra;
 }
 
-function buildMsgs(idx, histOverride, historySession, preview, callScene) {
+function buildMsgs(idx, histOverride, historySession, preview, callScene, callHistory = []) {
   var char = charList[idx] || {};
   if (char.isGroup && typeof buildGroupMsgs === 'function') return buildGroupMsgs(char, histOverride || getActiveHistory(idx), preview);   // 群聊（js/chat/group.js）
   var sys  = (document.getElementById('systemPromptTA') ? document.getElementById('systemPromptTA').value.trim() : '');
@@ -458,6 +458,7 @@ function buildMsgs(idx, histOverride, historySession, preview, callScene) {
 
   // ── buildMsgs 第二段：历史裁剪（maxMem / ctxTokens / 总结 / 前情） ──
   var history = histOverride || getActiveHistory(idx);
+  var lookupHistory = callScene ? history.concat(callHistory) : null;
   var fullHistory = history;   // 下面会裁剪 history；算「隔了多久」要用完整的记录
   var isDrama = history === getDramaHistory(idx);
 
@@ -494,8 +495,8 @@ function buildMsgs(idx, histOverride, historySession, preview, callScene) {
       }
     }
     history = [].concat.apply([], rounds);
-    if (isChatHist && rounds.length < allRounds.length && (preview || historySession)) {
-      recalledText = chatTextRecall(fullHistory, history);
+    if (isChatHist && rounds.length < allRounds.length && (preview || historySession || callScene)) {
+      recalledText = chatTextRecall(lookupHistory || fullHistory, lookupHistory ? history.concat(callHistory) : history);
       if (recalledText) msgs.push(recalledText);
     }
     // 其他引用聊天的功能沿用原来的媒体范围。
@@ -510,7 +511,7 @@ function buildMsgs(idx, histOverride, historySession, preview, callScene) {
   if (preview || historySession) richFrom = chatCurrentTurnStart(history);
 
   // ── buildMsgs 第三段：记忆库 ──
-  var memSys = (typeof memoryContextFor === 'function') ? memoryContextFor(char, history) : '';
+  var memSys = (typeof memoryContextFor === 'function') ? memoryContextFor(char, lookupHistory || history, !!callScene) : '';
   if (memSys) {
     var memMsg = { role: 'system', content: memSys };
     if (preview && typeof memoryReadNote === 'function') {
@@ -522,10 +523,10 @@ function buildMsgs(idx, histOverride, historySession, preview, callScene) {
     }
     msgs.push(memMsg);
   }
-  if (isChatHist && (preview || historySession)) {
+  if (isChatHist && (preview || historySession || callScene)) {
     var memoryConfig = memCfgOf(char);
-    var dailyRecall = memoryConfig.on && memoryConfig.read && !recalledText ? memDayRecall(char, fullHistory, history) : '';
-    var dailyRule = memDayRule(char, fullHistory);
+    var dailyRecall = memoryConfig.on && memoryConfig.read && !recalledText ? memDayRecall(char, lookupHistory || fullHistory, history) : '';
+    var dailyRule = memDayRule(char, lookupHistory || fullHistory);
     if (dailyRecall) msgs.push({ role: 'system', content: dailyRecall });
     if (dailyRule) msgs.push({ role: 'system', content: dailyRule });
   }
@@ -534,7 +535,7 @@ function buildMsgs(idx, histOverride, historySession, preview, callScene) {
   // 世界书依条目的位置排在聊天记录前、后，或按深度插入。
   // 同一个位置的合成一段「背景设定」，并说清楚这是心里知道的背景：不复述、不反复提、不说「设定」「世界书」
   var wbGroups = { before: [], after: [] }, wbRules = { before: [], after: [] }, depthEntries = [];
-  getActiveWbEntries(char, history, isDrama).forEach(function(e) {
+  getActiveWbEntries(char, lookupHistory || history, isDrama).forEach(function(e) {
     var depth = promptDepth(e.depth);
     var isRule = wbIsRule(e);
     if (depth !== undefined) {
@@ -639,7 +640,7 @@ function buildMsgs(idx, histOverride, historySession, preview, callScene) {
 function callLineText(line) {
   return [line.text, line.transcript && '录音转写：' + line.transcript,
     line.audio && !line.transcript && !line.text && '（有录音，暂无转写）',
-    line.sceneText && '文字画面：' + line.sceneText, line.frame && '（随此句发送了一帧画面）'].filter(Boolean).join('\n');
+    line.sceneText && '文字画面：' + line.sceneText, (line.frames?.length || line.frame) && '（随此句发送了 ' + (line.frames?.length || 1) + ' 张画面）'].filter(Boolean).join('\n');
 }
 
 function msgTextForAI(m) {

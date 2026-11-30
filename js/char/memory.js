@@ -394,7 +394,7 @@ function memoryReadNote(char, hist) {
   return lines.join('\n');
 }
 // 发给角色的【记忆】：珍贵的全部 + 相关的几条 + 怎样记下新记忆
-function memoryContextFor(char, hist) {
+function memoryContextFor(char, hist, readOnly) {
   if (!char || !char.id) return '';
   var cfg = memCfgOf(char);
   if (!cfg.on) return '';
@@ -418,7 +418,7 @@ function memoryContextFor(char, hist) {
         '里面说的「用户」就是正在和你聊天的' + userName + '。回忆时用你自己的口吻自然地带进对话，不要逐条复述，也不要说「根据记忆」「资料显示」这类话。\n' + lines.join('\n');
     }
   }
-  if (cfg.write) {
+  if (cfg.write && !readOnly) {
     var allowed = ['short', 'long', 'precious'].filter(function(t) { return cfg.types[t]; });
     if (allowed.length) {
       var desc = { short: '短期＝几天内有用的事', long: '长期＝要一直记得的事实、喜好和经历', precious: '珍贵＝特别重要、想永远珍藏的回忆' };

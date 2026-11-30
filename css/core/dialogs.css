@@ -215,7 +215,7 @@
 .private-call-avatar { width: 68px; height: 68px; border-radius: 22px; overflow: hidden; display: grid; place-items: center; background: #795765; }
 .private-call-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .private-call-name { font-size: 19px; }
-.private-call-time, .private-call-status { color: #e5c6d5; font-size: 12px; }
+.private-call-time { color: #e5c6d5; font-size: 12px; }
 .private-call-screen.is-video .private-call-avatar { width: 92px; height: 92px; border-radius: 28px; }
 .private-call-self {
   position: absolute; z-index: 2; top: 24px; right: 10px; width: 96px;
@@ -225,13 +225,25 @@
   position: relative; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden;
   background: #3a2a32; border: 1px solid rgba(255,255,255,.22); box-shadow: 0 8px 20px rgba(0,0,0,.28);
 }
+.private-call-snap { margin-top: 3px; padding: 3px 8px; border: 0; border-radius: 8px; background: #594451; color: inherit; font: inherit; font-size: 11px; cursor: pointer; }
+.private-call-photo-draft { display: flex; gap: 6px; overflow-x: auto; }
+.private-call-photo-draft > div { position: relative; flex: none; }
+.private-call-photo-draft img { display: block; width: 48px; height: 48px; border-radius: 8px; object-fit: cover; }
+.private-call-photo-draft button { position: absolute; top: 0; right: 0; border: 0; border-radius: 8px; background: #2e2430df; color: white; cursor: pointer; }
+.private-call-scene-draft, .private-call-compose { margin-inline: 6px; }
+.private-call-scene-draft { display: grid; gap: 3px; color: #e5c6d5; font-size: 11px; }
+.private-call-scene-draft textarea { resize: none; border: 1px solid #725d70; border-radius: 9px; padding: 5px 8px; color: #fff0f7; background: #574453; font: inherit; }
 .private-call-self video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); background: #2a2026; }
 .private-call-self video.unmirror { transform: none; }
 .private-call-self-off { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8px; text-align: center; color: #f3d5e2; font-size: 12px; line-height: 1.45; }
+.private-call-self-off:not(.is-scene) { color: #c8b7c5; font-size: 10px; font-weight: 400; }
+.private-call-self-off.is-scene { display: flex; flex-direction: column; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; text-align: center; touch-action: pan-y; }
+.private-call-self-off.is-scene::before, .private-call-self-off.is-scene::after { content: ""; flex: 1 0 0; }
+.private-call-self:has(.is-scene) { touch-action: auto; }
 .private-call-self.live .private-call-self-off { display: none; }
 .private-call-screen:not(.is-video) .private-call-self { display: none; }
 .private-call-bottom { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-.private-call-status { text-align: center; }
+.private-call-status { align-self: flex-start; margin-inline: 6px; color: #c8b7c5; font-size: 10px; font-weight: 400; line-height: 1.45; text-align: left; }
 .private-call-screen .private-call-log {
   position: relative; z-index: 1; width: 100%;
   max-height: 42%; overflow: auto; display: flex; flex-direction: column; gap: 6px;
@@ -257,7 +269,7 @@
 .private-call-take [data-drop] { background: transparent; color: #f3d5e2; }
 .private-call-wave { flex: 1; width: 0; height: 22px; display: block; }
 .private-call-take b { min-width: 24px; font-size: 12px; font-weight: 600; color: #fff4f8; }
-.private-call-compose { display: flex; gap: 6px; align-items: center; margin: 0 6px; }
+.private-call-compose { display: flex; gap: 6px; align-items: center; }
 .private-call-screen .private-call-compose textarea {
   min-width: 0; flex: 1; box-sizing: border-box; min-height: 34px; padding: 6px 9px; border-radius: 13px; resize: none; color: #382630; background: #ddc9d1; caret-color: #c45b78;
 }
@@ -277,7 +289,15 @@
 .private-call-screen.is-video .private-call-controls { gap: clamp(10px, 6vw, 26px); }
 .private-call-screen.is-video .private-call-controls button { flex: 0 1 56px; width: 56px; }
 .private-call-camera-state { display: flex; align-items: center; gap: 4px; padding: 3px 1px 0; color: #e3d5de; font-size: 9px; white-space: nowrap; }
-.private-call-header [data-call-settings] { justify-self: end; width: 36px; border-radius: 12px; }
+.private-call-header-actions { display: flex; justify-content: flex-end; gap: 5px; }
+.private-call-header .private-call-header-actions button { width: 34px; border-radius: 12px; }
+.private-call-help { position: fixed; inset: 0; margin: auto; height: fit-content; box-sizing: border-box; width: min(310px, calc(100% - 40px)); max-height: 75vh; overflow-y: auto; padding: 16px; border: 1px solid #725d70; border-radius: 16px; background: rgba(66, 51, 62, .94); backdrop-filter: blur(8px); color: #fff0f7; font-size: 13px; line-height: 1.55; }
+.private-call-help::backdrop { background: #21182291; }
+.private-call-help h2 { margin: 0 0 10px; font-size: 16px; }
+.private-call-help h3 { margin: 10px 0 2px; font-size: 13px; }
+.private-call-help p { margin: 0; color: #ead7e3; }
+.private-call-help form { display: flex; justify-content: flex-end; margin-top: 12px; }
+.private-call-help button { border: 1px solid #725d70; border-radius: 9px; padding: 6px 12px; background: #574453; color: inherit; font: inherit; }
 .private-call-compose [data-call-reply] { background: #655872; color: #fff4ff; font-size: 12px; white-space: nowrap; }
 .private-call-compose [data-call-reply]:disabled { opacity: .48; }
 .private-call-queued-frame { display: block; width: 52px; height: 52px; margin-top: 4px; border-radius: 8px; object-fit: cover; }
@@ -290,14 +310,14 @@
 .private-call-controls [data-mute].is-on { background: #404f46; color: #a7f3bd; }
 .private-call-controls [data-record]:disabled { opacity: .48; }
 .private-call-options { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(300px, calc(100% - 40px)); box-sizing: border-box; z-index: 4; padding: 14px; border-radius: 12px; background: #42333e; color: #fff0f7; box-shadow: 0 3px 16px #21182277; font-size: 12px; }
-.private-call-options:not(.private-call-camera-options) { position: relative; top: auto; left: auto; transform: none; align-self: center; flex: none; margin-top: 10px; }
+.private-call-options:not(.private-call-camera-options) { top: calc(max(14px, env(safe-area-inset-top)) + 42px); transform: translateX(-50%); }
 .private-call-options label:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
 .private-call-options:not(.private-call-camera-options) label + label { margin-top: 10px; }
-.private-call-options select { min-height: 31px; border: 1px solid #725d70; border-radius: 8px; padding: 5px; font: inherit; color: #fff0f7; background: #574453; color-scheme: dark; flex-shrink: 0; }
+.private-call-options select { max-width: 55%; min-height: 31px; border: 1px solid #725d70; border-radius: 8px; padding: 5px; font: inherit; color: #fff0f7; background: #574453; color-scheme: dark; flex-shrink: 0; }
 .private-call-options button { border: 1px solid #725d70; border-radius: 9px; background: #574453; color: inherit; padding: 6px 10px; font: inherit; cursor: pointer; }
 .private-call-options > button { display: block; margin: 10px 0 0 auto; }
 .private-call-camera-choices { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 8px 0; }
-.private-call-camera-options { width: min(192px, calc(100% - 36px)); max-height: calc(100% - 36px); overflow-y: auto; letter-spacing: .35px; }
+.private-call-camera-options { top: auto; bottom: clamp(85px, 16vh, 150px); transform: translateX(-50%); width: min(192px, calc(100% - 36px)); max-height: calc(100% - 36px); overflow-y: auto; letter-spacing: .35px; }
 .private-call-camera-options .private-call-camera-choices { justify-items: center; }
 .private-call-camera-choices button { width: min(116px, 100%); letter-spacing: .5px; }
 .private-call-camera-options [data-frame-option]:not([hidden]) { justify-content: center; gap: 6px; }
