@@ -953,3 +953,8 @@ select.img-pick-src { display: none; }
   cursor: pointer;
   margin-bottom: 2px;
 }
+
+.backup-scope-modal{max-height:85%;overflow-y:auto;overscroll-behavior:contain}
+.backup-scope-modal .session-del-btn{margin-bottom:6px}
+.backup-scope-modal .session-del-btn small{color:#726970}
+.backup-scope-modal [hidden]{display:none}

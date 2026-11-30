@@ -1,6 +1,20 @@
 // 眠花糖机 — 内置工具：直接在小手机里运行，不用另外部署 MCP 服务器；设置 → MCP 里一个开关就能用（mphone_mcp_builtin）
 // 天气、读网页、歌词要联网；计算器、骰子和抽签在本机运行。
 
+var MB_SHARED_PLATFORMS = [
+  { id: 'xiaohongshu', name: '小红书', icon: '📕', domains: ['xiaohongshu.com', 'xhslink.com'], info: '公开笔记正文' },
+  { id: 'douyin', name: '抖音', icon: '♪', domains: ['douyin.com'], info: '公开作品页标题或文案' },
+  { id: 'bilibili', name: '哔哩哔哩', icon: '📺', domains: ['bilibili.com', 'b23.tv'], info: '公开视频页标题或简介' },
+  { id: 'netease_music', name: '网易云音乐', icon: '🎧', domains: ['music.163.com', '163cn.tv'], info: '公开歌曲或歌单页面文字' }
+];
+function mbPlatformPack(platform) {
+  return { id: platform.id, name: platform.name, icon: platform.icon, desc: '读分享链接 · ' + platform.info, tools: [{
+    name: 'read_' + platform.id, title: '读' + platform.name + '链接',
+    description: '读取用户提供的' + platform.name + '链接的' + platform.info + '。只读取公开网页文字，不能看视频、听音频或访问账号。',
+    parameters: { type: 'object', properties: { url: { type: 'string', description: '用户分享的完整网址' } }, required: ['url'] }
+  }] };
+}
+
 var MCP_BUILTINS = [
   { id: 'weather', name: '天气', icon: '🌤', desc: '实时天气与预报', tools: [
     { name: 'weather', title: '查天气', description: '查询某个城市现在的天气和未来几天的预报（温度、天气、降水概率）',
@@ -9,6 +23,10 @@ var MCP_BUILTINS = [
   { id: 'web', name: '读网页', icon: '🔗', desc: '提取公开网页正文', tools: [
     { name: 'read_url', title: '读网页', description: '读取一个网页链接里的正文内容（转成文字）。对方发来链接、想让你看看时用',
       parameters: { type: 'object', properties: { url: { type: 'string', description: '完整网址，http 或 https 开头' } }, required: ['url'] } }
+  ] },
+  { id: 'clock', name: '时间与时区', icon: '🕒', desc: '查询当前时间与日期', tools: [
+    { name: 'local_time', title: '查当地时间', description: '查询一个时区现在的年月日和时间。未指定时区时使用当前设备时区。',
+      parameters: { type: 'object', properties: { zone: { type: 'string', description: 'IANA 时区，如 Asia/Shanghai、Asia/Tokyo、Europe/London' } } } }
   ] },
   { id: 'lyrics', name: '歌词', icon: '🎵', desc: '按歌名或歌手查找', tools: [
     { name: 'lyrics', title: '查歌词', description: '按歌名查一首歌的歌词，最好带上歌手名',
@@ -24,7 +42,7 @@ var MCP_BUILTINS = [
     { name: 'draw_lots', title: '抽签', description: '从给的几个选项里随机抽一个；不给选项就求一支签（上上签到下签）',
       parameters: { type: 'object', properties: { options: { type: 'array', items: { type: 'string' }, description: '选项（可选）' } } } }
   ] }
-];
+].concat(MB_SHARED_PLATFORMS.map(mbPlatformPack));
 var mcpBuiltinOn = mphoneStore.load('mphone_mcp_builtin', {}) || {};
 function saveMcpBuiltin() { mphoneStore.save('mphone_mcp_builtin', mcpBuiltinOn); }
 
@@ -74,10 +92,17 @@ function mbWeather(a) {
     });
   });
 }
-function mbReadUrl(a) {
+function mbReadUrl(a, signal) {
   var u = String(a.url || '').trim();
   if (!/^https?:\/\//i.test(u)) return Promise.resolve('这不是一个网址：' + u);
-  return mbFetch('https://r.jina.ai/' + u).then(function(r) { return r.text(); }).then(function(t) {
+  if (signal && signal.aborted) return Promise.reject(signal.reason);
+  var request = signal
+    ? fetch('https://r.jina.ai/' + u, { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) }).then(function(response) {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response;
+    })
+    : mbFetch('https://r.jina.ai/' + u);
+  return request.then(function(r) { return r.text(); }).then(function(t) {
     t = String(t || '').trim();
     if (!t) return '这个网页没读出内容';
     return t.length > 8000 ? t.slice(0, 8000) + '\n…（太长了，后面省略）' : t;
@@ -120,7 +145,28 @@ function mbLots(a) {
   if (opts.length) return Promise.resolve('从「' + opts.join('」「') + '」里抽到了：' + opts[mbRand(opts.length)]);
   return Promise.resolve('求了一支签：' + MB_LOTS[mbRand(MB_LOTS.length)]);
 }
-var MB_RUN = { weather: mbWeather, read_url: mbReadUrl, lyrics: mbLyrics, calculate: mbCalc, roll_dice: mbDice, draw_lots: mbLots };
+function mbLocalTime(a) {
+  var zone = String(a.zone || '').trim();
+  try {
+    var fmt = new Intl.DateTimeFormat('zh-CN', {
+      timeZone: zone || undefined, dateStyle: 'full', timeStyle: 'long', hourCycle: 'h23'
+    });
+    return fmt.resolvedOptions().timeZone + '：' + fmt.format(new Date());
+  } catch (_) { throw new Error('这个时区名称无法识别'); }
+}
+function mcpReadPlatformUrl(platform, args) {
+  var url;
+  try { url = new URL(String(args.url || '').trim()); } catch (_) {}
+  var allowed = url && /^https?:$/.test(url.protocol) && !url.username && !url.password &&
+    platform.domains.some(function(domain) { return url.hostname === domain || url.hostname.endsWith('.' + domain); });
+  if (!allowed) throw new Error('请提供' + platform.name + '的完整分享链接');
+  return mbReadUrl({ url: url.href });
+}
+var MB_RUN = { weather: mbWeather, read_url: mbReadUrl, lyrics: mbLyrics, calculate: mbCalc,
+  roll_dice: mbDice, draw_lots: mbLots, local_time: mbLocalTime };
+MB_SHARED_PLATFORMS.forEach(function(platform) {
+  MB_RUN['read_' + platform.id] = function(args) { return mcpReadPlatformUrl(platform, args); };
+});
 function mcpBuiltinCall(name, args) {
   var fn = MB_RUN[name];
   if (!fn) return Promise.resolve({ failed: true, text: '没有这个工具：' + name });

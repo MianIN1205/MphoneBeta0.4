@@ -113,3 +113,38 @@
 .pick-cell.on .pick-check::after { content: ''; position: absolute; left: 6px; top: 2px; width: 4px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 
 .file-html-preview { display: block; width: 100%; height: min(57vh, 480px); border: 0; border-radius: 8px; background: #fff; }
+
+
+.chat-shared-link{display:block;margin-top:8px;padding:8px 10px;border:1px solid currentColor;border-radius:10px;color:inherit;text-decoration:none}
+.chat-shared-link strong,.chat-shared-link span{display:block;overflow-wrap:anywhere}
+.chat-shared-link span{font-size:.8em;opacity:.8}
+.chat-shared-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.grp-modal:has(.shared-link-actions) select{box-sizing:border-box;width:100%;font:inherit;padding:8px;border-radius:8px}
+.shared-link-actions{display:flex;gap:8px;margin-top:12px}
+.shared-link-actions .action-btn{flex:1;min-width:0;margin:0;padding-inline:12px}
+.grp-modal:has(.shared-link-actions) p,.chat-msg-bubble:has(.chat-shared-link){overflow-wrap:anywhere}
+
+#fileViewFav[hidden]{display:none}
+.file-view-modal .mine-acc-actions{gap:5px}
+.file-view-modal .mine-acc-actions .mine-acc-btn{padding-inline:5px;min-width:0;white-space:nowrap}
+
+.chat-msg-row .chat-msg-bubble.chat-link-bubble,
+.chat-msg-row .chat-msg-bubble.file-web-inline {
+  background:transparent !important; border:0 !important; box-shadow:none !important; padding:0 !important;
+}
+.chat-link-bubble { width:fit-content; min-width:min(146px,52vw); max-width:min(190px,65vw); }
+.chat-link-bubble .chat-shared-link {
+  display:grid; grid-template-columns:32px minmax(0,1fr); gap:7px; align-items:center;
+  margin:0; padding:7px 8px; border:1px solid #eee5e8; border-radius:10px;
+  background:#fff; color:#282428; text-decoration:none;
+}
+.chat-share-brand { display:grid !important; place-items:center; width:32px; height:29px; border-radius:7px; background:#f6eef2; color:#784e62; font-size:16px !important; opacity:1 !important; }
+.chat-share-brand.is-xhs { background:#ff2442; color:white; font-size:9px !important; font-weight:800; letter-spacing:-.4px; }
+.chat-share-brand.is-douyin { background:#191621; color:white; text-shadow:-1px 1px #18cfd0,1px -1px #ff4167; font-size:17px !important; font-weight:800; }
+.chat-share-copy strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:12px; line-height:1.3; }
+.chat-share-copy .chat-share-meta { display:flex; gap:5px; margin-top:3px; color:#70666d; font-size:10px; line-height:1.2; }
+.chat-share-meta>span { font-size:inherit; }
+.chat-share-meta .chat-share-author { margin-left:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:right; }
+.chat-msg-row .chat-msg-bubble.file-web-inline { width:min(208px,69vw); max-width:72%; }
+.file-web-inline .file-html-inline { display:block; width:100%; height:176px; zoom:.84; border:0; border-radius:9px; background:transparent; }
+.file-web-inline:focus-visible { outline:2px solid currentColor; outline-offset:3px; }

@@ -292,7 +292,7 @@ function groupFormatRules(g) {
 
 // ---------- 成员各用自己的模型（群设置里开，参考别的小手机）：一个个人单独问一遍，后面的人看得到前面的人刚说了什么 ----------
 function groupSoloOn(g) { return !!groupCfgOf(g).solo; }
-function groupSoloText(g, hist, signal) {
+function groupSoloText(g, hist, signal, webPage) {
   var who = groupSpeakers(g).slice().sort(function() { return Math.random() - 0.5; }).slice(0, 6), acc = '', lastErr = null;
   var others = groupMembers(g);
   return who.reduce(function(p, c) {
@@ -303,6 +303,7 @@ function groupSoloText(g, hist, signal) {
       cfg.cot = 'off';
       var name = groupNick(g, c);
       var msgs = buildGroupMsgs(g, hist).concat(groupFormatRules(g));
+      if (webPage) msgs.push(webPage);
       if (acc) msgs.push({ role: 'assistant', content: acc.trim() });
       msgs.push(activityAsk('这一次只写「' + name + '」一个人在群里要说的话（接着上面大家刚说的往下），每行以「' + name + '：」开头，0～3 条；按 TA 自己的性格来，觉得不用开口就只输出一个字：无。'));
       return llmRequest(msgs, { stream: false, signal: signal, cfg: cfg }).then(function(text) {

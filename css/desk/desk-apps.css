@@ -59,3 +59,10 @@
   font-size: 13.5px; color: #444; line-height: 1.85; white-space: pre-wrap;
   overflow-y: auto; flex: 1; min-height: 0; padding: 4px 2px;
 }
+
+.diary-ink-slant { display:inline-block; transform:skewX(-9deg); }
+.diary-ink-hand { font-family:"Kaiti SC","STKaiti",KaiTi,"DFKai-SB",cursive; }
+.diary-ink-strike { text-decoration:line-through; }
+.diary-ink-circle { border:1px solid currentColor; border-radius:48% 53% 50% 45%; padding:0 .15em; }
+.diary-ink-bold { font-weight:700; }
+.diary-ink-underline { text-decoration:underline; text-underline-offset:.2em; }

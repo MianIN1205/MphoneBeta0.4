@@ -43,39 +43,64 @@ function shareBackupFiles(json) {
   }
   return null;
 }
-function downloadBackup(json) {
-  downloadBlob(new Blob([json], { type: 'application/json' }), backupFileName('json'));
+function downloadBackup(file) {
+  downloadBlob(file.blob, file.name);
   markLocalBackup();
   showToast('✓ 已导出备份', 'success');
 }
-function shareBackup() {
-  var json = backupJson(), files = shareBackupFiles(json);
-  if (!files) { downloadBackup(json); return; }
-  navigator.share({ files: files, title: '眠花糖机备份' }).then(function() {
+
+var backupExportOverlay = document.getElementById('backupExportOverlay');
+var pendingBackupFile = null;
+var backupScopeOverlay = document.getElementById('backupScopeOverlay');
+function openBackupExport() {
+  backupScopeOverlay.querySelector('[data-backup-mode="zip"]').hidden = typeof CompressionStream !== 'function';
+  backupScopeOverlay.classList.add('open');
+}
+function closeBackupScope() { backupScopeOverlay.classList.remove('open'); }
+document.getElementById('backupScopeCancel').addEventListener('click', closeBackupScope);
+closeOnBackdrop(backupScopeOverlay, closeBackupScope);
+backupScopeOverlay.querySelectorAll('[data-backup-mode]').forEach(function(btn) {
+  btn.addEventListener('click', async function() {
+    closeBackupScope();
+    var mode = btn.dataset.backupMode;
+    try {
+      if (Object.prototype.hasOwnProperty.call(BACKUP_SECTION_KEYS, mode)) {
+        await exportBackupSection(mode);
+        return;
+      }
+      mphoneStore.flush();
+      var light = mode === 'light';
+      var file = await makeBackupFile(backupJson(light), light, null, mode === 'zip');
+      var shareFile = new File([file.blob], file.name, { type: file.blob.type });
+      if (!navigator.canShare || !navigator.canShare({ files: [shareFile] })) { downloadBackup(file); return; }
+      pendingBackupFile = file;
+      backupExportOverlay.classList.add('open');
+    } catch (err) {
+      console.warn('[Mphone] 导出备份失败', err);
+      showToast('✗ 导出备份失败', 'error');
+    }
+  });
+});
+document.getElementById('backupShareBtn').addEventListener('click', function() {
+  backupExportOverlay.classList.remove('open');
+  var file = pendingBackupFile;
+  pendingBackupFile = null;
+  if (!file) return;
+  var shareFile = new File([file.blob], file.name, { type: file.blob.type });
+  navigator.share({ files: [shareFile], title: '眠花糖机备份' }).then(function() {
     markLocalBackup();
     showToast('✓ 已导出备份', 'success');
   }, function(err) {
-    if (err && err.name === 'AbortError') return;   // 自己点了取消
-    downloadBackup(json);
+    if (!err || err.name !== 'AbortError') downloadBackup(file);
   });
-}
-
-var backupExportOverlay = document.getElementById('backupExportOverlay');
-function openBackupExport() {
-  mphoneStore.flush();
-  // 没有分享功能的浏览器（比如电脑）直接下载
-  if (!shareBackupFiles('{}')) { downloadBackup(backupJson()); return; }
-  backupExportOverlay.classList.add('open');
-}
-document.getElementById('backupShareBtn').addEventListener('click', function() {
-  backupExportOverlay.classList.remove('open');
-  shareBackup();
 });
 document.getElementById('backupDownloadBtn').addEventListener('click', function() {
   backupExportOverlay.classList.remove('open');
-  downloadBackup(backupJson());
+  var file = pendingBackupFile;
+  pendingBackupFile = null;
+  if (file) downloadBackup(file);
 });
-document.getElementById('backupExportCancel').addEventListener('click', function() { backupExportOverlay.classList.remove('open'); });
+document.getElementById('backupExportCancel').addEventListener('click', function() { pendingBackupFile = null; backupExportOverlay.classList.remove('open'); });
 
 // =============================================
 // 备份提醒：超过设定天数没备份、之后又有新内容，打开时提醒一次（「明天再说」一天内不再提醒）
@@ -107,7 +132,7 @@ document.getElementById('backupRemindLater').addEventListener('click', function(
 });
 document.getElementById('backupRemindNow').addEventListener('click', function() {
   backupRemindOverlay.classList.remove('open');
-  shareBackup();
+  openBackupExport();
 });
 
 // =============================================
@@ -291,9 +316,8 @@ document.getElementById('cloudRestore').addEventListener('click', function() {
 });
 
 // 点弹窗外面关掉
-[backupExportOverlay, backupRemindOverlay].forEach(function(ov) {
-  closeOnBackdrop(ov);
-});
+closeOnBackdrop(backupExportOverlay, function() { document.getElementById('backupExportCancel').click(); });
+closeOnBackdrop(backupRemindOverlay);
 
 // 打开设置时刷新「上次备份」；启动后看要不要提醒、要不要补一次云备份
 dockSettings.addEventListener('click', function() { paintBackupLast(); paintCloudStatus(); });

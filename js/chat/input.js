@@ -8,7 +8,7 @@ function appendUserMsg(text, options) {
   if (!text || openingChatCharIdx === -1) return;
   var m = { role: 'user', content: text, time: Date.now() };
   if (options && options.quote) m.quote = options.quote;
-  else if (pendingQuote) { m.quote = pendingQuote; clearQuote(); }
+  else if (pendingQuote && !(options && options.ignorePendingQuote)) { m.quote = pendingQuote; clearQuote(); }
   if (options && options.bookId) m.tg = options.bookId;
   getActiveHistory(openingChatCharIdx).push(m);
   saveHistories();

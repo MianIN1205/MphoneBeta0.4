@@ -5,6 +5,11 @@
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "params": { "title": "shared_title", "text": "shared_text", "url": "shared_url" }
+  },
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#F6E7F6",

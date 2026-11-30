@@ -154,7 +154,18 @@ function renderFavs() {
       t.textContent = f.text;
       el.appendChild(t);
     }
-    if (f.html) {   // 收藏的状态栏：和面板里一样画在 Shadow DOM 里
+    if (f.kind === 'html' && isHtmlChatFile(f.file)) {
+      var page = document.createElement('button');
+      page.type = 'button';
+      page.className = 'session-del-btn';
+      page.textContent = f.file.name || '互动网页';
+      var hint = document.createElement('small');
+      hint.textContent = 'HTML · 点击预览或导出';
+      page.appendChild(hint);
+      page.addEventListener('click', function() { openFileView({ file: f.file }, true); });
+      el.appendChild(page);
+    }
+    if (f.kind !== 'html' && f.html) {   // 收藏的状态栏：和面板里一样画在 Shadow DOM 里
       var sc = document.createElement('div');
       sc.className = 'fav-item-status cr-status-card' + (f.lined ? ' cr-status-lined' : '');
       sc.attachShadow({ mode: 'open' }).innerHTML = typeof statusFontFollow === 'function' ? statusFontFollow(f.html) : f.html;   // 字体跟着小手机

@@ -290,6 +290,7 @@ function renderHistMsgContent(m, list, empty) {
         : (m.textImg && !m.imgSrc && typeof appendTextImgMsg === 'function') ? appendTextImgMsg(role, m, list, empty)
         : m.imgSrc ? appendImgMsg(role, m.imgSrc, list, empty, m.images)
         : (m.sticker && typeof appendStickerMsg === 'function') ? appendStickerMsg(role, m, list, empty)
+        : role === 'user' && chatSharedLink(m.content) ? appendSharedLinkMsg(role, m, list, empty)
         : appendMsg(role, m.content, false, list, empty);
   crRowSpeaker = null;
   r.row._msg = m;

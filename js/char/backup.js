@@ -1,10 +1,6 @@
 // 眠花糖机 — 单个角色的记忆备份：导出 / 恢复角色设置、记录、总结、记忆和其他小手机的档案
 
 // ---------- 记忆备份：单个角色的设置 + 记录 + 总结 ----------
-function downloadJson(obj, name) {
-  downloadBlob(new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' }), name);
-}
-
 function pickFile(accept, cb) {
   var input = document.createElement('input');
   input.type = 'file';
@@ -18,21 +14,32 @@ document.getElementById('memExportBtn').addEventListener('click', function() {
   var char = charList[editingCharIndex];
   var c = Object.assign({}, char), id = char.id;
   delete c._autoBusy; delete c._lastChatAt; delete c._sumBusy;
-  downloadJson({
+  var data = {
     app: 'mphone', type: 'char', version: 1, char: c,
     chat: chatHistories[id] || [], drama: dramaHistories[id] || [],
     mems: memStore[id] || [], milestone: memMilestones[id] || null,
     archives: arcStore[id] || [],
     know: memKnow[id] || null, fading: memFading[id] || [], daily: memDayBook(char)
-  }, backupFileName('json', char.charAlias || char.charName || '未命名'));
-  showToast('✓ 已导出', 'success');
+  };
+  chooseBackupFormat(async function(light) {
+    try {
+      var file = await makeBackupFile(JSON.stringify(data, light ? backupTextOnly : null), light, char.charAlias || char.charName || '未命名');
+      downloadBlob(file.blob, file.name);
+      showToast('✓ 已导出', 'success');
+    } catch (err) {
+      console.warn('[Mphone] 导出角色备份失败', err);
+      showToast('✗ 导出备份失败', 'error');
+    }
+  }, char);
 });
 
 document.getElementById('memRestoreBtn').addEventListener('click', function() {
   if (editingCharIndex < 0) { showToast('请先保存角色', 'error'); return; }
   var targetId = charList[editingCharIndex].id;
-  pickFile('.json,application/json', function(file) {
+  pickFile('.json,.gz,application/json,application/gzip', function(file) {
     readBackupText(file).then(function(t) {
+      var section = parseSectionBackup(t);
+      if (section) { confirmBackupSection(section, targetId); return; }
       var b = JSON.parse(t);
       if (!b || b.app !== 'mphone' || b.type !== 'char' || !backupRecord(b.char) ||
           (b.daily != null && (!backupRecord(b.daily) || !backupRecord(b.daily.days) || !Array.isArray(b.daily.periods))) ||

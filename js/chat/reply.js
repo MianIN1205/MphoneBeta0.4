@@ -65,11 +65,19 @@ function replyTakeTags(char, text) {
 function commitAssistantReply(hist, raw, list, empty, firstMeta) {
   // ── 第一阶段：从原始回复中提取各种标签和元数据 ──
   var status = '', headStatus = '', recap = '', patBack = false;
-  var th = takeThink(raw);   // 思维链：摘出来存在第一条上，不显示成气泡（见 js/chat/prompt.js）
+  var protectedFiles = [];
+  var token = '\uE000mphone-' + Math.random().toString(36).slice(2) + '-';
+  var masked = String(raw || '').replace(/<文件\s+名字\s*=\s*["“]([^"”<>\n]{1,60})["”]\s*>([\s\S]*?)<\/文件>/g, function(_, name, body) {
+    protectedFiles.push(fileFromText(name, body));
+    return token + (protectedFiles.length - 1) + '\uE001';
+  });
+  var th = takeThink(masked);
   var outFiles = [];
-  raw = th.text.replace(/<文件\s+名字\s*=\s*["“]([^"”<>\n]{1,60})["”]\s*>([\s\S]*?)<\/文件>/g, function(_, name, body) {
-    var file = fileFromText(name, body);
-    if (file) outFiles.push(file);
+  var fileToken = new RegExp(token + '(\\d+)\uE001', 'g');
+  // 文件正文与聊天解析隔离。思维链内部的文件也不会出现在聊天里。
+  th.think = th.think.replace(fileToken, '');
+  raw = th.text.replace(fileToken, function(_, i) {
+    if (protectedFiles[i]) outFiles.push(protectedFiles[i]);
     return '';
   }).replace(/<长文本>([\s\S]*?)<\/长文本>/g, function(_, body) {
     var file = fileFromText('长文本.txt', body);
@@ -575,12 +583,18 @@ function sendMsg(userText, requestOnly, onDone, onFailure) {
   Promise.resolve(pendingVoiceMessages.get(hist)).then(function() {
     if (ctrl.signal.aborted) throw new DOMException('已停止', 'AbortError');
     toolAnchor = hist[hist.length - 1];
-    return !isGrp && typeof memPrepare === 'function' ? memPrepare(replyChar, hist) : null;
-  }).then(function() {
+    return Promise.all([
+      !isGrp && typeof memPrepare === 'function' ? memPrepare(replyChar, hist) : null,
+      sharedPageForReply(hist, ctrl.signal)
+    ]);
+  }).then(function(prepared) {
+    if (ctrl.signal.aborted) throw new DOMException('已停止', 'AbortError');
+    var webPage = prepared[1];
     if (typeof cotModeFor === 'function') cfg.cot = cotModeFor(replyChar, !isChatView);   // 这个角色这个窗口的思考方式（llm.js 的 llmThinkOff 看它）
     // 群聊开了「成员各用自己的模型」：一个个人单独问一遍，拼成一段再按「名字：」拆（js/chat/group.js）
-    if (isGrp && isChatView && typeof groupSoloOn === 'function' && groupSoloOn(replyChar)) return groupSoloText(replyChar, hist, ctrl.signal);
+    if (isGrp && isChatView && typeof groupSoloOn === 'function' && groupSoloOn(replyChar)) return groupSoloText(replyChar, hist, ctrl.signal, webPage);
     var msgs = buildMsgs(replyCharIdx, hist, historySession);
+    if (webPage) msgs.push(webPage);
     var currentTurn = hist.slice(chatCurrentTurnStart(hist));
     var records = historyQuotes(hist, currentTurn);
     var question = currentTurn.filter(function(m) { return !m.recalled && !m.note && !m.imgSrc && !m.file; }).map(function(m) { return m.voice ? m.transcript || '' : m.content; }).join(' ');

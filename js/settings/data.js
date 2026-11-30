@@ -8,7 +8,7 @@
   var importRow = document.getElementById('dataBackupRestore');
   var importInput = document.createElement('input');
   importInput.type = 'file';
-  importInput.accept = '.json,.txt,application/json,text/plain';   // 安卓分享出去的备份可能是 .txt
+  importInput.accept = '.json,.txt,.gz,application/json,text/plain,application/gzip';   // 安卓分享出去的备份可能是 .txt
   importInput.style.display = 'none';
   document.body.appendChild(importInput);
 
@@ -108,6 +108,8 @@
     var file = this.files && this.files[0];
     if (!file) return;
     readBackupText(file).then(function(text) {
+      var section = parseSectionBackup(text);
+      if (section) { confirmBackupSection(section); return; }
       var data = parseFullBackup(text);
       confirmFullBackup(data, file.name, function() {
         restoreFullBackup(data, '恢复成功');

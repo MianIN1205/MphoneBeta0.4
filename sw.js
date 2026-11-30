@@ -3,7 +3,7 @@
 // 只处理本站文件，AI / 语音 / 生图等外部接口请求完全不经过这里。
 
 // 文件拆分后 css/、js/ 也要预先缓存；改动这个列表时把版本号加一
-const V = '198';   // 和 index.html、js/core/boot.js 里的版本号一样，用 tools/bump-version.py 一起改
+const V = '199';   // 和 index.html、js/core/boot.js 里的版本号一样，用 tools/bump-version.py 一起改
 const SCOPE = new URL(self.registration.scope);
 const CACHE_PREFIX = SCOPE.pathname === '/' ? 'mphone-v' : 'mphone:' + SCOPE.pathname + ':v';
 const CACHE = CACHE_PREFIX + V;
@@ -110,6 +110,12 @@ self.addEventListener('fetch', function (event) {
   if (file && file !== 'index.html' && file !== 'manifest.webmanifest' && !/^(css|js|lib|icons)\//.test(file)) return;
   if ((url.searchParams.has('v') && /^(css|js)\//.test(file)) || /^icons\//.test(file)) {
     event.respondWith(fromCache(req).then(function (hit) { return hit || fromNet(req); }));
+    return;
+  }
+  if (req.mode === 'navigate' && !file && (url.searchParams.has('shared_url') || url.searchParams.has('shared_text'))) {
+    // 分享参数只留在入口地址，缓存和服务器请求使用干净的首页地址。
+    var home = new Request(SCOPE.href);
+    event.respondWith(fromCache(home).then(function(hit) { return hit || fromNet(home); }));
     return;
   }
   if (req.mode === 'navigate') netSlow = false;   // 每次打开重新看网速

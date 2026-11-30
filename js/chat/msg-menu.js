@@ -124,7 +124,8 @@ msgCtxMenu.addEventListener('click', function(e) {
   var t = ctxTarget;
   closeMsgCtx();
   if (act === 'fav') {
-    addFav({ kind: t.kind, text: t.text, images: t.images, source: t.source, author: t.author, time: Date.now() });
+    if (t.msg && isHtmlChatFile(t.msg.file)) saveHtmlFileFavorite(t.msg, t.source, t.author);
+    else addFav({ kind: t.kind, text: t.text, images: t.images, source: t.source, author: t.author, time: Date.now() });
   } else if (act === 'copy') {
     var text = t.text || (t.images[0] || '');
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(function() { showToast('✓ 已复制', 'success'); }, function() { showToast('✗ 复制失败', 'error'); });
@@ -242,5 +243,8 @@ document.getElementById('dramaMsgList').addEventListener('click', function(e) {
   t.source = '与 ' + chatRoomTitle.textContent + ' 的剧情';
   t.row = row; t.bubble = bubble; t.listId = 'dramaMsgList'; t.msg = row._msg; t.isUser = row.classList.contains('user');
   if (k === 'edit' && t.msg) openMsgEdit(t);
-  else if (k === 'fav') addFav({ kind: t.kind, text: t.text, images: t.images, source: t.source, author: t.author, time: Date.now() });
+  else if (k === 'fav') {
+    if (t.msg && isHtmlChatFile(t.msg.file)) saveHtmlFileFavorite(t.msg, t.source, t.author);
+    else addFav({ kind: t.kind, text: t.text, images: t.images, source: t.source, author: t.author, time: Date.now() });
+  }
 });
