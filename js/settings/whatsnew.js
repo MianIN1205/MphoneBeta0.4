@@ -13,6 +13,7 @@ var WN_INTRO = [
   '· 记得常备份：iPhone 删掉桌面图标会连数据一起清空'
 ];
 var WN_NOTES = [
+  { v: 198, d: '11月30日', items: ['更新提醒的标题会显示当前版本号。'] },
   { v: 197, d: '11月30日', items: ['角色发新动态时，底栏「动态」会亮红点。可以从动态页或「此刻」看掉提醒。', '群聊显示群昵称，支持分别引用角色本名、备注和群昵称。', '长按菜单的文字保持一行，报错菜单会收窄。'] },
   { v: 196, d: '11月30日', items: ['普通角色资料新增网名，支持手动填写或由角色在私聊里更新。', '角色名称宏优先使用本名，空着时沿用备注。'] },
   { v: 195, d: '11月30日', items: ['修复关闭载入页后刷新时的闪屏。', '修正通话播放器宽度、镜头状态和角色语音开关，避免显示或朗读内部记忆标签。'] },
@@ -70,7 +71,7 @@ function wnCheck() {
     return;
   }
   if (!fresh.length || wnGet('mphoneNoteOff')) return;
-  wnShow('小手机更新了', wnTimeline(fresh), '确认', '拒收', function() { wnSetEnabled(false); showToast('之后不会再弹了，设置 → 辅助功能里能再打开', 'plain'); });
+  wnShow('小手机更新了 · v' + cur, wnTimeline(fresh), '确认', '拒收', function() { wnSetEnabled(false); showToast('之后不会再弹了，设置 → 辅助功能里能再打开', 'plain'); });
 }
 onMphoneReady(function() {
   mphoneBootVisible.then(function() {
