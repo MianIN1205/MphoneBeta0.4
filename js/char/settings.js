@@ -705,11 +705,19 @@ function scheduleLiveLook() {
   });
 });
 
+var charBirthInput = document.getElementById('charBirth');
+function updateCharBirthPlaceholder() {
+  charBirthInput.classList.toggle('char-birth-empty', !charBirthInput.value);
+}
+charBirthInput.addEventListener('input', updateCharBirthPlaceholder);
+
 function fillCharForm(char) {
   document.getElementById('charName').value     = char.charName      || '';
+  document.getElementById('charHandle').value = charHandleLimit(char.charHandle || '');
   document.getElementById('charAlias').value    = char.charAlias     || '';
   document.getElementById('charBio').value      = char.charBio       || '';
-  document.getElementById('charBirth').value    = char.charBirth     || '';
+  charBirthInput.value = char.charBirth || '';
+  updateCharBirthPlaceholder();
   document.getElementById('userNickname').value = char.userNickname  || '';
   document.getElementById('charPersona').value  = char.charPersona   || '';
   setAvatarBox('charAvatarBox', char.charAvatar, char.charAvatarColor);
@@ -893,6 +901,7 @@ function readCharForm() {
   return Object.assign({}, old, {
     charName:         document.getElementById('charName').value.trim(),
     charAlias:        document.getElementById('charAlias').value.trim(),
+    charHandle:       charHandleLimit(document.getElementById('charHandle').value.trim()),
     charBio:          document.getElementById('charBio').value.trim(),
     charBirth:        document.getElementById('charBirth').value || '',
     userNickname:     document.getElementById('userNickname').value.trim(),
@@ -1107,3 +1116,14 @@ document.querySelectorAll('#layoutHeadAlignRow .pf-radio-btn').forEach(function(
     this.classList.add('selected');
   });
 });
+
+function charHandleLimit(text) {
+  var segments = typeof Intl.Segmenter === 'function' ? Array.from(new Intl.Segmenter().segment(text), function(part) { return part.segment; }) : Array.from(text);
+  return segments.slice(0, 7).join('');
+}
+(function() {
+  var input = document.getElementById('charHandle');
+  function limit() { var value = charHandleLimit(input.value); if (input.value !== value) input.value = value; }
+  input.addEventListener('input', function(event) { if (!event.isComposing) limit(); });
+  input.addEventListener('compositionend', limit);
+})();

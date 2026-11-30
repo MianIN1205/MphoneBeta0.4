@@ -74,6 +74,7 @@ function chatFormatRules(char) {
   if (typeof assetRuleFor === 'function') { var assetRule = assetRuleFor(char); if (assetRule) rules.push(assetRule); }
   // 名字下面那行小字：状态变了才写，跟着这次回复一起带回来
   // 个性签名（资料卡上那句，「此刻」卡片第一行）：还没有就写一个，之后很少换
+  if (!char.builtinAssistant) rules.push('你可以自己决定是否给自己起网名。空着也可以。想起网名、用户请你改，或确实有理由换时，在回复末尾另起一行写 <网名>最多七个字符</网名>。中文、英文、符号均可。已有网名平时保持不变。');
   rules.push(char.charBio ? '你的个性签名（资料卡上那句话，像微信的个性签名）现在是「' + char.charBio + '」；心境有比较大的变化时才换（很少），换的时候在全部消息最后另起一行写 <个性签名>不超过 30 个字</个性签名>。'
     : '你还没有个性签名（资料卡上那句话，像微信的个性签名）：这次在全部消息最后另起一行写一个 <个性签名>不超过 30 个字，像你本人会写的</个性签名>。');
   rules.push('如果你此刻的状态有变化（在做什么、心情），在全部消息最后另起一行写 <签名>不超过 12 个字</签名>，' +
@@ -149,10 +150,13 @@ function statusRulesFor(char, drama) {
 
 // 酒馆通用写法：{{char}} = 角色名，{{user}} = 用户名（本聊天所用账号的昵称）；也认旧写法 <BOT> / <USER>。
 // {{// 注释}} 和 {{trim}} 直接去掉，{{newline}} 换成换行
+function charPromptName(char) {
+  return char.builtinAssistant && typeof MIANIN_NAME !== 'undefined' ? MIANIN_NAME : (char.charName || '').trim() || (char.charAlias || '').trim();
+}
 function fillMacros(text, char) {
   if (!text) return text;
   char = char || {};
-  var charName = char.charAlias || char.charName || '角色';
+  var charName = charPromptName(char) || '角色';
   var userName = (typeof resolveCharAccount === 'function' && resolveCharAccount(char).nickname) || '用户';
   return String(text)
     .replace(/\{\{\/\/[\s\S]*?\}\}/g, '')
@@ -427,8 +431,9 @@ function buildCharExtra(char) {
   var extra = '';
   var fixed = char.builtinAssistant && typeof MIANIN_PERSONA !== 'undefined';
   var persona = fixed ? MIANIN_PERSONA : char.charPersona;
-  if (fixed) extra += '你的名字是：' + MIANIN_NAME + '。\n';
-  else if (char.charAlias || char.charName) extra += '你的名字是：' + (char.charAlias || char.charName) + '。\n';
+  var name = charPromptName(char);
+  if (name) extra += '你的名字是：' + name + '。\n';
+  if (!fixed && char.charHandle) extra += '你使用的网名：' + char.charHandle + '。\n';
   if (persona)           extra += '你的人设：\n' + persona + '\n';
   if (char.charBirth)    extra += '你的生日：' + birthText(char.charBirth) + '\n';
   if ((char.selfFacts || []).length) extra += '你在聊天里补充过的自己（也是你的设定，要一直保持一致）：\n' + char.selfFacts.map(function(f) { return '- ' + f; }).join('\n') + '\n';

@@ -513,3 +513,19 @@
 .life-follow-when { flex-shrink: 0; font-size: 11px; color: #c48a9c; }
 .life-follow-text { flex: 1; min-width: 0; }
 .life-follow-del { flex-shrink: 0; border: none; background: none; color: #bbb; font-size: 16px; cursor: pointer; padding: 0 4px; }
+
+
+.char-profile-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 6px; }
+.char-profile-pair .char-field-row { gap: 4px; }
+.char-profile-pair .char-field-label { min-width: 0; }
+.char-profile-pair .field-input { min-width: 0; width: 100%; padding-inline: 5px; }
+.char-profile-pair #charBirth { box-sizing: border-box; }
+#charBirth.char-birth-empty { color: #ccc; }
+.cs-assistant .char-profile-pair { display: contents; }
+.cs-assistant .char-profile-pair .char-field-row { gap: 8px; }
+.cs-assistant .char-profile-pair .char-field-label { min-width: 28px; }
+.cs-assistant .char-profile-pair .field-input { width: auto; padding-inline: 10px; }
+.cs-assistant .char-field-row:has(#charHandle) { display: none; }
+.cs-assistant .char-field-row:has(#charBirth) { order: 1; }
+
+.char-profile-pair #charBirth::-webkit-calendar-picker-indicator { width: 9px; height: 9px; margin: 0; padding: 0; background: linear-gradient(45deg, transparent 46%, #8e7781 47% 62%, transparent 63%) left center / 50% 60% no-repeat, linear-gradient(-45deg, transparent 46%, #8e7781 47% 62%, transparent 63%) right center / 50% 60% no-repeat; }

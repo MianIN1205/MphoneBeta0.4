@@ -21,6 +21,7 @@ var REPLY_TAGS = [
   { names: ['记忆'] },
   { names: ['签名'] },
   { names: ['个性签名'] },
+  { names: ['网名'] },
   { names: ['照片', '配图'] },
   { names: ['语音'] },
   { names: ['看图记录', '回查记录', '语音记录'] },
@@ -87,7 +88,8 @@ function commitAssistantReply(hist, raw, list, empty, firstMeta) {
     if (rt.status) { if (!status) raw = rt.text; status = rt.status; }
   }
   raw = raw.replace(/<签名>([\s\S]*?)<\/签名>/g, function(_, s) { headStatus = s.replace(/\s+/g, ' ').trim().slice(0, 20); return ''; });
-  var charBio = '';
+  var charHandle = '', charBio = '';
+  raw = raw.replace(/<网名>([\s\S]*?)(<\/网名>|$)/g, function(_, value) { charHandle = charHandleLimit(value.replace(/[\r\n]+/g, '').trim()); return ''; });
   raw = raw.replace(/<个性签名>([\s\S]*?)(<\/个性签名>|$)/g, function(_, s) { charBio = s.replace(/\s+/g, ' ').trim().slice(0, 30); return ''; });
   raw = raw.replace(/<拍一拍\s*\/?>(\s*<\/拍一拍>)?/g, function() { patBack = true; return ''; });
   if (typeof gameMarkText === 'function') raw = gameMarkText(raw);
@@ -109,6 +111,7 @@ function commitAssistantReply(hist, raw, list, empty, firstMeta) {
     saveCharList();
     if (charList[openingChatCharIdx] === rc) paintChatSubTitle(rc);
   }
+  if (rc && !rc.builtinAssistant && charHandle && chatHistories[rc.id] === hist && rc.charHandle !== charHandle) { rc.charHandle = charHandle; saveCharList(); }
   if (rc && charBio && chatHistories[rc.id] === hist && rc.charBio !== charBio) { rc.charBio = charBio; rc.charBioAt = Date.now(); saveCharList(); }
   // 聊天窗口：TA 帮忙记的提醒 / 闹钟 / 日程，记进桌面「纪念日」，后面单独成一张卡片
   var calItems = [];
