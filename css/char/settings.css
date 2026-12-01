@@ -3,6 +3,7 @@
 /* 角色设置 — 自主活动 */
 .auto-row { display: flex; align-items: center; gap: 8px; min-height: 30px; }
 .auto-row-label { flex: 1; font-size: 13px; color: #555; }
+#chatShareStyle { width: auto; max-width: 55%; flex: 0 1 auto; margin: 0; }
 .auto-sub { display: none; flex-direction: column; gap: 8px; margin-top: 8px; }
 .auto-sub.open { display: flex; }
 .auto-num { width: 58px; flex: none; text-align: center; padding: 5px 4px; }

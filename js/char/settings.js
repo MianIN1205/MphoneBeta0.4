@@ -385,6 +385,7 @@ function setChatCfgForm(c) {
   $('chatTranslate').checked = c.translate;
   $('replyMin').value     = c.replyMin;
   $('replyMax').value     = c.replyMax;
+  $('chatShareStyle').value = ['quiet', 'open'].includes(c.shareStyle) ? c.shareStyle : 'adaptive';
   $('patOn').checked      = c.patOn;
   $('patSuffix').value    = c.patSuffix;
   $('voiceApiOn').checked = !!c.voiceApi;
@@ -429,6 +430,7 @@ function readChatCfgForm() {
     translate: $('chatTranslate').checked,
     replyMin:  Math.min(rMin, rMax),
     replyMax:  Math.max(rMin, rMax),
+    shareStyle: $('chatShareStyle').value,
     patOn:     $('patOn').checked,
     patSuffix: $('patSuffix').value.trim(),
     voiceApi:  $('voiceApiOn').checked,

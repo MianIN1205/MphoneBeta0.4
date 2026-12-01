@@ -67,7 +67,12 @@ function renderQuickBar() {
   var qbDrama = typeof currentCrSubView !== 'undefined' && currentCrSubView === 'contacts';
   // 用到了几本：整本关联的 + 单独勾了条目的那几本（用户能在拓展栏里一条条勾）
   var wbCur = charWbOf(char, qbDrama), wbUsed = wbCur.folders.slice();
-  (typeof wbEntries !== 'undefined' ? wbEntries : []).forEach(function(e) { if (wbCur.ids.indexOf(e.id) >= 0 && wbUsed.indexOf(e.folderId || '') < 0) wbUsed.push(e.folderId || ''); });
+  var model = wbFollowModel(char);
+  wbEntries.forEach(function(e) {
+    if (e.system || (wbCur.ids.indexOf(e.id) < 0 && !wbFollowsModel(e, model))) return;
+    var folder = e.folderId || '';
+    if (wbUsed.indexOf(folder) < 0) wbUsed.push(folder);
+  });
   var nWb = wbUsed.length;
   var val = function(k, t) { crQuickBar.querySelector('[data-qb="' + k + '"] .cr-qb-val').textContent = t; };
   // 显示现在实际用的名字（用户要的）：跟着全局时写全局正在用的模型 / 预设，不写「跟随全局」
@@ -323,6 +328,12 @@ function renderQuickPop() {
     // 世界书可多选：文件夹后面能展开，也能直接全选 / 取消。只换当前窗口（聊天 / 剧情）那栏
     // 系统级条目不在这里关，一直带着
     var groups = wbGroups(), wbDrama = currentCrSubView === 'contacts';
+    if (!char.isGroup) quickItem('跟随当前模型', char.wbAutoModel === false ? '已关闭' : '已开启', char.wbAutoModel !== false, function() {
+      char.wbAutoModel = char.wbAutoModel === false;
+      saveCharList();
+      renderQuickBar();
+    });
+    var wbModel = wbFollowModel(char);
     if (wbDrama && !char.dramaWb) char.dramaWb = { ids: [], folders: [] };
     var setWb = function(folders, ids) {
       if (wbDrama) { char.dramaWb.folders = folders; char.dramaWb.ids = ids; } else { char.worldbookFolders = folders; char.worldbookIds = ids; }
@@ -342,20 +353,17 @@ function renderQuickPop() {
       it.classList.add('cr-qb-wb-folder');
       if (nOn && !allOn) it.classList.add('part');
       if (gIds.length) {
-        var arrow = document.createElement('button');
-        arrow.type = 'button';
-        arrow.className = 'cr-qb-expand';
-        arrow.textContent = opened ? '收起' : '展开';
-        arrow.addEventListener('click', function(e) {
-          e.stopPropagation();
-          crQbWbOpen[g.id] = !crQbWbOpen[g.id];
-          renderQuickPop();
-        });
-        it.appendChild(arrow);
+        var arrow = document.createElement('span');
+        arrow.className = 'cr-qb-wb-chevron';
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.textContent = opened ? '▾' : '▸';
+        it.insertBefore(arrow, it.firstChild);
+        it.setAttribute('aria-expanded', String(opened));
         var allBtn = document.createElement('button');
         allBtn.type = 'button';
         allBtn.className = 'cr-qb-expand' + (allOn ? ' on' : '');
-        allBtn.textContent = allOn ? '取消' : '全选';
+        allBtn.textContent = allOn ? '全部关闭' : '全部打开';
+        allBtn.title = '批量修改手动关联';
         allBtn.addEventListener('click', function(e) {
           e.stopPropagation();
           var now = charWbOf(char, wbDrama);
@@ -369,7 +377,8 @@ function renderQuickPop() {
       if (!opened || !gIds.length) return;
       pick.forEach(function(en) {
         var on = fOn || cur.ids.indexOf(en.id) >= 0;
-        var sub = quickItem(en.name || '未命名', en.keywords ? '关键词' : '', on, function() {
+        var auto = wbFollowsModel(en, wbModel);
+        var sub = quickItem(en.name || '未命名', auto ? (on ? '手动＋跟随模型' : '跟随模型') : (en.keywords ? '关键词' : ''), on, function() {
           var now = charWbOf(char, wbDrama);
           var folderOn = now.folders.indexOf(g.id) >= 0;
           if (folderOn) setWb(now.folders.filter(function(id) { return id !== g.id; }), now.ids.concat(gIds.filter(function(id) { return id !== en.id; })));

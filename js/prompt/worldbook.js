@@ -243,7 +243,7 @@ function wbExport(groups, name) {
   groups = groups.filter(function(g) { return g.entries.length; });
   if (!groups.length) { showToast('还没有世界书', 'plain'); return; }
   mphoneExportFile('worldbook', { folders: groups.map(function(g) {
-    return { name: g.name, entries: g.entries.map(function(e) { return { name: e.name, keywords: e.keywords || '', content: e.content || '', pos: wbPosition(e.pos), enabled: e.enabled !== false, kind: wbKind(e), rule: wbIsRule(e), depth: promptDepth(e.depth) }; }) };
+    return { name: g.name, entries: g.entries.map(function(e) { return { name: e.name, keywords: e.keywords || '', content: e.content || '', followModels: e.followModels || '', pos: wbPosition(e.pos), enabled: e.enabled !== false, kind: wbKind(e), rule: wbIsRule(e), depth: promptDepth(e.depth) }; }) };
   }) }, '世界书-' + name);
 }
 document.getElementById('wbExportAllBtn').addEventListener('click', function(e) { e.stopPropagation(); wbExport(wbGroups(), '全部'); });
@@ -320,6 +320,9 @@ function openWbDetail(id, folderId) {
   wbDetailTitle.textContent = entry ? (entry.name || '世界书条目') : '新建条目';
   wbEntryName.value     = entry ? entry.name : '';
   wbEntryKeywords.value = entry ? entry.keywords : '';
+  var modelInput = document.getElementById('wbEntryModels');
+  modelInput.value = (entry && entry.followModels) || '';
+  modelInput.disabled = !!(entry && entry.system);
   wbEntryContent.value  = entry ? entry.content : '';
   var sel = document.getElementById('wbEntryFolder');
   sel.innerHTML = '';
@@ -382,6 +385,7 @@ wbDetailSave.addEventListener('click', function() {
   var data = {
     name:     wbEntryName.value.trim() || '未命名',
     keywords: wbEntryKeywords.value.trim(),
+    followModels: document.getElementById('wbEntryModels').value.trim(),
     content:  wbEntryContent.value.trim(),
     folderId: document.getElementById('wbEntryFolder').value,
     kind:     (wbEntryKind.querySelector('.pf-radio-btn.selected') || {}).dataset.val || '',
@@ -507,11 +511,21 @@ function charWbOf(char, drama) {
   }
   return { ids: (char && char.worldbookIds) || [], folders: (char && char.worldbookFolders) || [] };
 }
+function wbFollowModel(char) {
+  if (!char || char.isGroup || char.wbAutoModel === false || typeof getApiCfg !== 'function') return '';
+  return String(getApiCfg(char).model || '').trim().toLowerCase();
+}
+function wbFollowsModel(entry, model) {
+  return !!model && String(entry.followModels || '').toLowerCase().split(/[,，]/).some(function(id) {
+    return id.trim() === model;
+  });
+}
 function getActiveWbEntries(char, hist, drama) {
   var wb = charWbOf(char, drama);
   var ids = wb.ids;
   var folders = wb.folders;
-  if (!ids.length && !folders.length) return [];
+  var model = wbFollowModel(char);
+  if (!ids.length && !folders.length && !model) return [];
   var known = {};
   wbFolders.forEach(function(f) { known[f.id] = true; });
   // 关键词只在最近 6 条里你说的话（和开场旁白）中找：角色自己提到的不算，免得 TA 提一次 → 触发 → 又提一次，反复绕着同一个设定说
@@ -521,7 +535,7 @@ function getActiveWbEntries(char, hist, drama) {
     if (e.system) return false;   // 系统条目由 getSystemWbEntries 单独注入
     var fid = (e.folderId && known[e.folderId]) ? e.folderId : WB_NONE;
     var linked = ids.indexOf(e.id) >= 0 || folders.indexOf(fid) >= 0;
-    if (!linked || !e.content) return false;
+    if ((!linked && !wbFollowsModel(e, model)) || !e.content) return false;
     if (!e.keywords) return true;
     return e.keywords.split(/[,，]/).some(function(k) {
       k = k.trim().toLowerCase();
