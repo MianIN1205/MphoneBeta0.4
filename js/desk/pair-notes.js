@@ -117,6 +117,10 @@
   function open(charId) {
     var chars = charList.filter(function(char) { return char.id && !char.isGroup; });
     fromShelf = !charId;
+    [views.notes, views.question].forEach(function(view) {
+      if (fromShelf) delete view.dataset.mphoneBack;
+      else view.dataset.mphoneBack = 'backPairNotes';
+    });
     var previous = mphoneStore.load('mphone_pair_shelf_char', '');
     var char = chars.find(function(c) { return c.id === (charId || previous); }) || chars[0];
     selected = char ? char.id : '';

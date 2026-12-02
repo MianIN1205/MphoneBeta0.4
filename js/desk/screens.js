@@ -73,26 +73,84 @@ backPrompt.addEventListener('click', function() {
   appPrompt.classList.remove('active');
 });
 
-// 用浏览器的同文档历史承接 Android 系统返回。页面内返回继续走原有的清理逻辑。
+// 同文档历史按页面和弹层逐级返回，关闭优先走原有控件的清理逻辑。
 onMphoneReady(function() {
-  var routes = {
-    chat: { screen: appChat, back: backChat },
-    room: { screen: appChatRoom, back: backChatRoom },
-    settings: { screen: appCharSetting, back: backCharSetting }
+  var layerBack = {
+    '.private-call-screen:not([hidden])': function(layer) { layer.querySelector('[data-minimize]').click(); },
+    '.private-call-options:not([hidden])': function(layer) { layer.querySelector('[data-options-done], [data-camera-done]').click(); },
+    '.private-call-help[open]': function(layer) { layer.close(); },
+    '.wb-ctx-overlay': function() { wbCloseMenu(); },
+    '#appReader.chat-open #readerChat': function() { setReaderChat(false); }
   };
-  var path = [], movingBack = false;
-  function visiblePath() {
-    var result = [];
-    if (appChat.classList.contains('active')) result.push({ page: 'chat' });
-    if (appChatRoom.classList.contains('active')) {
-      var roomChar = charList[openingChatCharIdx];
-      if (roomChar) result.push({ page: 'room', charId: roomChar.id });
+  var layerSelectors = Object.keys(layerBack);
+  var selector = [
+    '.app-screen.active', '#settingsScreen.active', '.pf-detail-view.open',
+    '.mine-acc-overlay.open', '.new-chat-overlay.open', '.modal-overlay.open',
+    '.book-new-overlay.open', '.book-del-confirm-overlay.open',
+    '.shelf-full-overlay.open', '.img-picker-overlay.open',
+    '.book-viewer-backdrop.open', '.img-viewer.open', '.cr-status-panel.open',
+    '[data-mphone-back]:not([hidden])',
+    '.msg-ctx-menu.open', '.cr-select-bar.open', '.notes-popup.open', '.album-pop.open',
+    '.feed-comment-bar.open', '#crPlusPanel.open', '#crEmojiPanel.open', '#crQuickPop.open', '#voicePop.open'
+  ].concat(layerSelectors).join(',');
+  var dismissSelector = [
+    '.back-btn', '.pf-back-btn', '.mine-acc-btn-close', '.btn-cancel', '[data-close]',
+    '[aria-label="关闭"]', '[aria-label="取消"]', 'button[id$="Close"]', 'button[id$="Cancel"]'
+  ].join(',');
+  var path = [], traversing = false, serial = 0;
+  var virtualIds = new WeakMap(), knownLayers = new Map(), observedLayers = new WeakSet();
+  var dismiss = {
+    crQuickPop: function() { closeQuickPop(); },
+    crPlusPanel: function() { closeCrPlusPanel(); },
+    crEmojiPanel: function() { closeCrPlusPanel(); },
+    crStatusPanel: function() { closeStatusPanel(); },
+    voicePop: function() { closeVoicePop(); },
+    msgCtxMenu: function() { closeMsgCtx(); },
+    crSelectBar: function() { exitMsgSelect(); },
+    albumPop: function() { closeAlbumPick(); },
+    callPop: function() { closeCallPick(); },
+    feedCommentBar: function() { closeFeedComment(); }
+  };
+
+  function layerKey(layer) {
+    if (layer.id) return layer.id;
+    if (!virtualIds.has(layer)) virtualIds.set(layer, 'transient-layer-' + (++serial));
+    return virtualIds.get(layer);
+  }
+  function getEntry(layer) {
+    var item = { page: layerKey(layer) };
+    if (layer === appChatRoom) item.charId = (charList[openingChatCharIdx] || {}).id;
+    if (layer === appCharSetting) {
+      item.charId = (charList[editingCharIndex] || {}).id || null;
+      item.view = csRoomLookView;
     }
-    if (appCharSetting.classList.contains('active')) {
-      var editChar = charList[editingCharIndex];
-      result.push({ page: 'settings', charId: editChar ? editChar.id : null, view: csRoomLookView });
-    }
-    return result;
+    return item;
+  }
+  function visible(layer) {
+    if (!layer.isConnected || !layer.matches(selector)) return false;
+    var parent = layer.parentElement && layer.parentElement.closest('.app-screen, #settingsScreen, .pf-detail-view');
+    if (parent && !parent.matches(selector)) return false;
+    return !layer.closest('[hidden]') && getComputedStyle(layer).display !== 'none';
+  }
+  function readLayers() {
+    var active = new Map();
+    document.querySelectorAll(selector).forEach(function(layer) {
+      if (!visible(layer)) return;
+      var entry = getEntry(layer);
+      active.set(entry.page, entry);
+      observedLayers.add(layer);
+      knownLayers.set(entry.page, layer);
+    });
+    var sequence = [];
+    path.forEach(function(entry) {
+      if (!active.has(entry.page)) return;
+      sequence.push(active.get(entry.page));
+      active.delete(entry.page);
+    });
+    // 外层页面与其局部弹窗在同一事件中打开时，DOM 顺序会先记录外层。
+    active.forEach(function(value) { sequence.push(value); });
+    knownLayers.forEach(function(layer, key) { if (!layer.isConnected) knownLayers.delete(key); });
+    return sequence;
   }
   function prefix(a, b) {
     var count = 0;
@@ -103,62 +161,106 @@ onMphoneReady(function() {
   function write(method, next) {
     window.history[method](Object.assign({}, window.history.state, { mphoneChatPath: next }), '');
   }
-  function update() {
-    if (movingBack) return;
-    var next = visiblePath(), common = prefix(path, next);
-    if (common < path.length) {
-      if (next.length < path.length) {
-        movingBack = true;
-        window.history.go(common - path.length);
-        return;
-      }
-      // 同一层替换角色时，沿用这层历史位置。
-      if (next.length === path.length) {
-        path = next;
-        write('replaceState', path);
-        return;
-      }
-      path = next.slice(0, path.length);
-      write('replaceState', path);
-    }
-    for (var length = path.length + 1; length <= next.length; length++) write('pushState', next.slice(0, length));
+  function append(current, next) {
+    for (var i = current.length + 1; i <= next.length; i++) write('pushState', next.slice(0, i));
     path = next;
   }
+  function update() {
+    if (traversing) return;
+    var next = readLayers(), common = prefix(path, next);
+    if (common === path.length) { append(path, next); return; }
+    // 同一层切角色或弹窗换页，沿用已经建立的历史位置。
+    if (common === path.length - 1 && next.length >= path.length) {
+      path = next.slice(0, path.length);
+      write('replaceState', path);
+      append(path, next);
+      return;
+    }
+    traversing = true;
+    window.history.go(common - path.length);
+  }
+  function close(entry) {
+    var layer = knownLayers.get(entry.page) || document.getElementById(entry.page);
+    if (!layer || !visible(layer)) return;
+    // 通话全屏返回等同于点「收起」。状态栏和视频小窗不进入返回栈。
+    var layerSelector = layerSelectors.find(function(match) { return layer.matches(match); });
+    if (layerSelector) { layerBack[layerSelector](layer); return; }
+    if (Object.prototype.hasOwnProperty.call(dismiss, entry.page)) {
+      dismiss[entry.page]();
+      return;
+    }
+    if (layer.dataset.mphoneBack) {
+      document.getElementById(layer.dataset.mphoneBack).click();
+      return;
+    }
+    var controls = layer.querySelectorAll(dismissSelector);
+    var button = Array.from(controls).find(function(control) {
+      var owner = control.closest(selector);
+      return owner === layer && !control.disabled && control.getClientRects().length;
+    });
+    if (button) button.click();
+    if (visible(layer) && layer.classList.contains('open')) {
+      // 有些弹窗只注册了点遮罩关闭，必须触发其清理回调。
+      layer.click();
+      if (visible(layer) && layer.classList.contains('open')) layer.classList.remove('open');
+    }
+  }
   function open(entry) {
-    if (entry.page === 'chat') { dockChat.click(); return; }
     var idx = entry.charId == null ? -1 : findCharIdx(entry.charId);
-    if (entry.page === 'room' && idx >= 0) {
+    if (entry.page === 'appChatRoom' && idx >= 0) {
       renderChatCharList();
       var card = document.querySelector('#chatCharList .chat-char-card[data-index="' + idx + '"]');
       if (card) card.click();
-    } else if (entry.page === 'settings' && (idx >= 0 || entry.charId == null)) {
+    } else if (entry.page === 'appCharSetting' && (idx >= 0 || entry.charId == null)) {
       openCharSetting(idx, null, true, entry.view || null);
+    } else {
+      var layer = document.getElementById(entry.page);
+      if (!layer || !layer.matches('.app-screen, #settingsScreen')) return;
+      var dock = document.getElementById(entry.page === 'settingsScreen' ? 'dockSettings' : entry.page.replace(/^app/, 'dock'));
+      if (dock) dock.click();
     }
   }
   function restore(target) {
-    movingBack = false;
-    var current = visiblePath(), common = prefix(current, target);
-    current.slice(common).reverse().forEach(function(entry) { routes[entry.page].back.click(); });
+    var current = readLayers(), common = prefix(current, target);
+    current.slice(common).reverse().forEach(close);
     for (var i = common; i < target.length; i++) {
       open(target[i]);
-      if (visiblePath().length < i + 1) break;
+      if (readLayers().length < i + 1) break;
     }
-    path = visiblePath();
+    path = readLayers();
     if (prefix(path, target) !== target.length || path.length !== target.length) write('replaceState', path);
   }
   function pathFrom(state) {
+    var aliases = { chat: 'appChat', room: 'appChatRoom', settings: 'appCharSetting' };
     var saved = state && state.mphoneChatPath;
-    return Array.isArray(saved) && saved.length <= 3 && saved.every(function(entry) {
-      return entry && Object.prototype.hasOwnProperty.call(routes, entry.page);
-    }) ? saved : [];
+    return Array.isArray(saved) ? saved.filter(function(entry) {
+      return entry && typeof entry.page === 'string';
+    }).map(function(entry) {
+      return Object.assign({}, entry, { page: aliases[entry.page] || entry.page });
+    }) : [];
   }
 
   var saved = pathFrom(window.history.state);
   if (saved.length) restore(saved);
   else write('replaceState', path);
-  var observer = new MutationObserver(update);
-  Object.keys(routes).forEach(function(key) {
-    observer.observe(routes[key].screen, { attributes: true, attributeFilter: ['class'] });
+  var observer = new MutationObserver(function(records) {
+    if (records.some(function(record) {
+      if (record.type === 'attributes') return record.target.matches(selector) || observedLayers.has(record.target);
+      return Array.from(record.addedNodes).concat(Array.from(record.removedNodes)).some(function(node) {
+        return node.nodeType === 1 && (node.matches(selector) || node.querySelector(selector));
+      });
+    })) update();
   });
-  window.addEventListener('popstate', function(event) { restore(pathFrom(event.state)); });
+  observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'data-mphone-back'] });
+  window.addEventListener('popstate', function(event) {
+    var target = pathFrom(event.state);
+    if (traversing) {
+      // 页面按钮已完成关闭，保留同一动作中随后打开的页面。
+      traversing = false;
+      path = target;
+      update();
+      return;
+    }
+    restore(target);
+  });
 });

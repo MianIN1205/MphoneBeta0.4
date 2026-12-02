@@ -282,6 +282,8 @@ function renderPeek() {
   refresh.classList.toggle('spin', loading);
   body.innerHTML = '';
   body.scrollTop = 0;
+  if (app && !peekLocked(char)) body.dataset.mphoneBack = 'peekBack';
+  else delete body.dataset.mphoneBack;
   if (peekLocked(char)) { refresh.style.visibility = 'hidden'; title.textContent = name + '的手机'; renderPeekLock(body, char); return; }
   if (!app) {
     title.textContent = name + '的手机';
@@ -301,7 +303,12 @@ function renderPeek() {
     return;
   }
   title.textContent = peekState.detail ? peekState.detail.title : appInfo.name;
-  if (peekState.detail) { body.appendChild(peekState.detail.el()); return; }
+  if (peekState.detail) {
+    var detail = peekState.detail.el();
+    detail.dataset.mphoneBack = 'peekBack';
+    body.appendChild(detail);
+    return;
+  }
   var slot = box[app], err = box[app + 'Err'];
   if (slot && slot.at) {
     var at = document.createElement('div');
