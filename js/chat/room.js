@@ -155,7 +155,7 @@ function siyaChrome(sel, op) {
     on + ' .status-time { color: #fff; }\n' + on + ' .signal-bars span, ' + on + ' .battery-fill, ' + on + ' .battery-cap { background: #fff; }\n' + on + ' .battery-body { border-color: #fff; }\n';
 }
 function bubbleTplCss(sel, tpl, colors, op) {
-  var T = ' .chat-msg-bubble:not(.error):not(.img-bubble):not(.sticker-bubble):not(.cr-narr):not(.cr-action-only):not(.voice-msg)';
+  var T = ' .chat-msg-bubble:not(.error):not(.img-bubble):not(.sticker-bubble):not(.cr-html-bubble):not(.cr-narr):not(.cr-action-only):not(.voice-msg)';
   var A = sel + '.ai' + T, U = sel + '.user' + T, both = A + ', ' + U;
   var ca = hexToRgba(colors[0], op), cu = hexToRgba(colors[1], op);
   if (tpl === 'tail') return both + ' { border-radius: 10px; position: relative; }\n' +

@@ -170,6 +170,13 @@ function autoMessagePlan(a, now, sig) {
   return { at: now + delay, sig: sig, delay: delay };
 }
 
+var AUTO_RETRY_MINUTES = [5, 10];
+function autoRetryable(err, reason) {
+  if (['noapi', 'auth', 'money', 'region', 'model', 'forbidden', 'notfound', 'cors', 'tls', 'capability', 'context', 'refusal', 'badreq', 'toolarge'].includes(reason)) return false;
+  return ['empty', 'network', 'offline', 'dns', 'timeout', 'gatewayTimeout', 'overloaded', 'server', 'delivery', 'ratelimit', 'rateTokens'].includes(reason)
+    || [408, 429].includes(Number(err && err.status)) || Number(err && err.status) >= 500;
+}
+
 function autoTick() {
   var now = Date.now(), changed = false;
   charList.forEach(function(char, idx) {
@@ -204,13 +211,14 @@ function autoTick() {
     var lastMessageAt = (last && last.time) || 0;
     var activeAt = Math.max(char._lastChatAt || 0, lastMessageAt);
     // 重开时可以沿用保存的排期，但最近发过消息的话，必须重新等够聊天间隔。
-    var messageDue = msg && now >= Math.max(msg.at, lastMessageAt + msg.delay)
+    var retryCount = msg && msg.retryFor === lastMessageAt ? msg.retryCount || 0 : 0;
+    var messageDue = msg && now >= (retryCount ? msg.at : Math.max(msg.at, lastMessageAt + msg.delay))
       && !viewing && now - activeAt >= AUTO_QUIET_MS;
     var postDue = post && now >= post.at;
     if (!messageDue && !postDue) return;
-    var run;
+    var run, reserved;
     if (messageDue) {
-      plan.msg = autoMessagePlan(a, now, interval);
+      reserved = plan.msg = autoMessagePlan(a, now, interval);
       changed = true;
       run = autoSendMessage;
     } else if (postDue) {
@@ -220,9 +228,31 @@ function autoTick() {
     }
     if (!run) return;
     char._autoBusy = true;
-    Promise.resolve().then(function() { return run(idx); })
-      .catch(function(err) { console.warn('[Mphone] 自主活动失败:', err); })
-      .then(function() { delete char._autoBusy; });
+    function saveMessagePlan(next) {
+      if (!reserved || autoNext[char.id] !== plan || plan.msg !== reserved) return;
+      plan.msg = next;
+      mphoneStore.save('mphone_auto_next', autoNext);
+    }
+    var requestConfig = messageDue ? getApiCfg(char) : null;
+    Promise.resolve().then(function() { return run(idx); }).then(function() {
+      if (messageDue) saveMessagePlan(autoMessagePlan(a, Date.now(), interval));
+    }, function(err) {
+      if (!messageDue) { console.warn('[Mphone] 自主活动失败:', err); return; }
+      var explanation = explainError(err);
+      var retry = autoRetryable(err, explanation.id) && retryCount < AUTO_RETRY_MINUTES.length;
+      var next = autoMessagePlan(a, Date.now(), interval);
+      if (retry) {
+        next.at = Date.now() + AUTO_RETRY_MINUTES[retryCount] * 60000;
+        next.delay = msg.delay;
+        next.retryCount = retryCount + 1;
+        next.retryFor = lastMessageAt;
+      }
+      saveMessagePlan(next);
+      var currentRoom = appChatRoom.classList.contains('active') && charList[openingChatCharIdx] === char && currentCrSubView === 'chat';
+      if (currentRoom) showErrNotice(err, document.getElementById('chatMsgList'), document.getElementById('chatRoomEmpty'), requestConfig, history, 'auto-message');
+      else errRemember(history, err, requestConfig, { anchor: history[history.length - 1], operation: 'auto-message' });
+      if (!retry && !currentRoom) showToast('「' + charAuthor(char).name + '」想发主动消息，但发送失败：' + explanation.title, 'error');
+    }).finally(function() { delete char._autoBusy; });
   });
   // 清理已删除角色
   Object.keys(autoNext).forEach(function(id) {

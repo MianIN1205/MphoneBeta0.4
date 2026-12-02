@@ -303,7 +303,8 @@ function errNoticeEl(p, hist, message) {
   el.className = 'cr-recall-notice cr-err-notice';
   el._deleteError = function(persist) { deleteErrNotice(hist, message, p, el, persist); };
   var summary = errShortLabel(p, ex);
-  var label = p.operation === 'regenerate' ? '重新生成失败' : '回复失败';
+  var label = p.operation === 'auto-message' ? '角色想发主动消息，但发送失败' :
+    p.operation === 'regenerate' ? '重新生成失败' : '回复失败';
   el.appendChild(document.createTextNode('⚠️ ' + label + ' · ' + summary));
   var more = document.createElement('span');
   more.className = 'cr-recall-reedit';
@@ -321,12 +322,12 @@ function errRenderSaved(list, m, row, hist) {
   if (row && row.nodeType === 1) row._errNotes = (row._errNotes || []).concat(els);
   if (!m && list._empty) list._empty.style.display = 'none';
 }
-function showErrNotice(err, list, empty, ctx, hist) {
+function showErrNotice(err, list, empty, ctx, hist, operation) {
   list = list || getActiveMsgListEl();
   if (empty) empty.style.display = 'none';
   hist = hist || list._hist || (typeof getActiveHistory === 'function' ? getActiveHistory(openingChatCharIdx) : null);
   var message = hist && hist[hist.length - 1];
-  var el = errNoticeEl(errRemember(hist, err, ctx), hist, message);
+  var el = errNoticeEl(errRemember(hist, err, ctx, operation ? { anchor: message, operation: operation } : null), hist, message);
   // 挂在最后一条消息上：删这条消息时报错条一起拿掉
   var rows = list.querySelectorAll('.chat-msg-row');
   var last = rows[rows.length - 1];

@@ -471,6 +471,15 @@
 
 /* 带 HTML 的消息：内容在 Shadow DOM 里（js/chat/render.js 的 setBubbleHtml） */
 .chat-msg-bubble.cr-html-bubble { white-space: normal; }
+.chat-msg-row .chat-msg-bubble:is(.cr-html-bubble, .sticker-bubble) {
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+.chat-msg-row .chat-msg-bubble:is(.cr-html-bubble, .sticker-bubble)::before,
+.chat-msg-row .chat-msg-bubble:is(.cr-html-bubble, .sticker-bubble)::after { content: none !important; }
 .cr-html-box { max-width: 100%; overflow-x: auto; }
 
 /* 剧情窗口每条的「名字 + 时间」：只有文本框、自定义格式显示（js/chat/room.js 的 dramaBoxCss） */

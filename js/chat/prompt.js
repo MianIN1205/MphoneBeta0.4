@@ -33,8 +33,8 @@ function chatFormatRules(char) {
   // 分气泡交给小手机：TA 正常写带标点的句子，小手机在句末标点处分成一条条（reply.js 的 chatSplitLines）。以前让 TA 自己分条、又限字数，
   // TA 会从词中间截断（「拉严 / 实点」）或删掉标点粘成长条，用户反馈过
   var wechat = '现在是线上聊天：像平时发微信一样说话，口语、随意，多用短句，像真的在和对方聊天。' +
-    '每句话末尾照常写标点（句号、问号、感叹号、省略号都行），小手机会在每句话结束的地方把它分成一个个气泡，句尾的句号不会显示出来；' +
-    '所以不用自己分条，也不要在一句话中间换行。' +
+    '每句话照常写标点。想另发一条消息时，在两条消息之间写 |||。一个气泡可以有几句连着说的话；' +
+    '先决定本轮想发几条，再按这个边界写。不要在一句话中间换行。' +
     '比如：在呢。刚下班，路上有点堵。你吃饭没？';
   if (c.actionOn) {
     // 打开了「线上动作描写」：动作、神态、心理、环境都写进 *星号*，显示成气泡外的灰色小字；气泡里只放说出口的话
@@ -57,7 +57,7 @@ function chatFormatRules(char) {
     '要不要主动分享自己的日常，按你平时的性格、你心里和对方的亲疏，以及现在的聊天气氛来决定。';
   rules.push(share + '对方正在讲自己的事时，先接住对方。分享要符合你当下的生活和心情，说到能自然停下来就停。');
   rules.push('简短的一句也可以。需要展开时可从 ' + c.replyMin + ' 句左右起，整轮说出口的内容最多 ' + c.replyMax +
-    ' 句，文字和语音合计。发出前先删掉重复、复述和无关分析。每句说清一件事，用正常标点，气泡由小手机切分。动作和功能标签不计入句数。整段可复制的长内容使用长文本或文件。');
+    ' 句，文字和语音合计。发出前先删掉重复、复述和无关分析。一个气泡可以连着说几句，想换一条时用 |||。动作和功能标签不计入句数。整段可复制的长内容使用长文本或文件。');
   // 帮忙记提醒 / 闹钟 / 日程（见 js/chat/calendar.js）
   if (typeof CAL_RULE === 'string') rules.push(CAL_RULE);
   if (c.recallOn) {
@@ -598,11 +598,15 @@ function buildMsgs(idx, histOverride, historySession, preview, callScene, callHi
 
 
   // ── buildMsgs 第五段：历史消息格式化（媒体、日期标记、语音） ──
+  var imageTurnStart = chatCurrentTurnStart(history);
   var rawHist = history.slice().reverse().map(function(m, i) {
     // 先为最近发来的图片分配看图记录编号，最终仍按聊天原顺序发送。
     var c = historyVoicePrompt(historyPhotoPrompt(msgContentForAI(m, !callScene && history.length - 1 - i >= richFrom, char), m, historySession, true), m, historySession);
     // 聊天窗口：以前存下的没标点的气泡补个句号再给 TA 看，免得 TA 学着不写标点（小手机靠标点分气泡）
     if (!isDrama && m.role === 'assistant' && typeof c === 'string' && /[\u4e00-\u9fffA-Za-z0-9]$/.test(c)) c += '。';
+    if (!isDrama && !callScene && !char.isGroup && m.imgSrc && m.role === 'user' && Array.isArray(c) && history.length - 1 - i >= imageTurnStart) {
+      c.forEach(function(part) { if (part.type === 'image_url') part._newChatImage = true; });
+    }
     var entry = { role: m.role, content: c };
     if (preview && !m.recalled) entry.previewMedia = promptPreviewMedia(m);
     return entry;

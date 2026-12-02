@@ -7,6 +7,45 @@
 var mediaCfg = Object.assign({ vision: true, voiceMode: 'audio', liveStt: true }, mphoneStore.load('mphone_media_cfg', {}));
 var sttCfg   = Object.assign({ url: '', key: '', model: '' }, mphoneStore.load('mphone_stt_cfg', {}));
 
+var visionFallbackForm = {
+  url: document.getElementById('visionFallbackUrl'),
+  key: document.getElementById('visionFallbackKey'),
+  model: document.getElementById('visionFallbackModel')
+};
+var visionFallbackToggle = document.getElementById('visionFallbackToggle');
+var visionFallbackCfg = Object.assign({ url: '', key: '', model: '', enabled: false }, mediaCfg.visionFallback || {});
+
+function paintVisionFallback() {
+  visionFallbackToggle.textContent = visionFallbackCfg.enabled ? '停用' : '启用';
+  visionFallbackToggle.setAttribute('aria-pressed', String(!!visionFallbackCfg.enabled));
+}
+function saveVisionFallback(enabled) {
+  Object.keys(visionFallbackForm).forEach(function(field) {
+    visionFallbackCfg[field] = visionFallbackForm[field].value.trim();
+  });
+  visionFallbackCfg.enabled = enabled;
+  mediaCfg.visionFallback = visionFallbackCfg;
+  mphoneStore.save('mphone_media_cfg', mediaCfg);
+  paintVisionFallback();
+}
+function visionFallbackEndpoint(main) {
+  var cfg = visionFallbackCfg;
+  var same = !cfg.url || cfg.url.replace(/\/+$/, '') === String(main.url || '').replace(/\/+$/, '');
+  return { url: cfg.url || main.url, key: cfg.key || (same ? main.key : ''), model: cfg.model };
+}
+Object.keys(visionFallbackForm).forEach(function(field) {
+  visionFallbackForm[field].value = visionFallbackCfg[field];
+  visionFallbackForm[field].addEventListener('change', function() { saveVisionFallback(visionFallbackCfg.enabled); });
+});
+visionFallbackToggle.addEventListener('click', function() {
+  if (!visionFallbackCfg.enabled && !visionFallbackForm.model.value.trim()) {
+    showToast('请先填写副识图模型 ID', 'plain');
+    return;
+  }
+  saveVisionFallback(!visionFallbackCfg.enabled);
+});
+paintVisionFallback();
+
 function fillMediaForm() {
   document.getElementById('mediaVision').checked = mediaCfg.vision;
   document.getElementById('mediaLiveStt').checked = mediaCfg.liveStt !== false;
@@ -283,8 +322,18 @@ function mediaTestNumberMatches(reply, expected) {
   var answer = reply.normalize('NFKC').replace(/(?:\s*\[cite:\s*\d+(?:\s*,\s*\d+)*\s*\])+\s*$/i, '').trim();
   return answer === String(expected);
 }
-function mediaTestImage(asChat) {
-  var cfg = readDraftApiConfig();
+document.getElementById('visionFallbackTest').addEventListener('click', function() {
+  saveVisionFallback(visionFallbackCfg.enabled);
+  mediaTestImage(false, visionFallbackEndpoint(readDraftApiConfig()), function(text, ok) {
+    var el = document.getElementById('visionFallbackResult');
+    el.hidden = false;
+    el.textContent = text;
+    el.style.color = ok === true ? '#4f9a6a' : ok === false ? '#c0506a' : '';
+  });
+});
+function mediaTestImage(asChat, testCfg, result) {
+  var cfg = testCfg || readDraftApiConfig();
+  result = result || mediaTestResult;
   var code = String(Math.floor(1000 + Math.random() * 9000));
   var c = document.createElement('canvas');
   c.width = 320; c.height = 160;
@@ -292,19 +341,19 @@ function mediaTestImage(asChat) {
   x.fillStyle = '#fff'; x.fillRect(0, 0, 320, 160);
   x.fillStyle = '#222'; x.font = 'bold 72px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(code, 160, 80);
-  var label = asChat ? '聊天发图' : '识图';
+  var label = testCfg ? '副识图' : asChat ? '聊天发图' : '识图';
   var question = '图片里写的是什么数字？只回答数字。';
   var src = asChat ? c.toDataURL('image/jpeg', 0.85) : c.toDataURL('image/png');
   var messages = asChat
     ? [{ role: 'user', content: msgContentForAI({ role: 'user', imgSrc: src }, true, null) }, { role: 'user', content: question }]
     : [{ role: 'user', content: [{ type: 'text', text: question }, { type: 'image_url', image_url: { url: src } }] }];
-  mediaTestResult('正在测试' + label + '…');
+  result('正在测试' + label + '…');
   mediaTestAsk(messages, cfg, asChat).then(function(reply) {
     var ok = mediaTestNumberMatches(reply, code);
     if (ok) llmRememberMedia(cfg, { image: true });
-    mediaTestResult((ok ? '✓ ' + label + '正常' : '✗ ' + label + '测试未通过') +
+    result((ok ? '✓ ' + label + '正常' : '✗ ' + label + '测试未通过') +
       '：图里是 ' + code + '，模型回答「' + reply.slice(0, 40) + '」', ok);
-  }, function(err) { mediaTestResult('✗ ' + label + '请求失败：' + err.message, false); });
+  }, function(err) { result('✗ ' + label + '请求失败：' + err.message, false); });
 }
 document.getElementById('mediaTestImgBtn').addEventListener('click', function() { mediaTestImage(false); });
 document.getElementById('mediaClearBtn').addEventListener('click', function() {
