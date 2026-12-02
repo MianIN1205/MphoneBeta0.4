@@ -228,6 +228,7 @@ function openDramaSum() {
   var saves = function() { return dramaSavesOf(char, dramaSumList(idx)).list; };   // [{ s 存档, r 现在是第几条到第几条（从 0 数）或 null }]
   var esc = function(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
   function listView() {
+    delete modal.dataset.mphoneBack;
     var rows = saves();
     modal.innerHTML = '<div class="mine-acc-title">剧情存档</div>' +
       '<div class="auto-row"><span class="auto-row-label">显示每轮摘要</span><label class="st-toggle-wrap"><input type="checkbox" data-k="show"><span class="st-toggle-slider"></span></label></div>' +
@@ -252,6 +253,7 @@ function openDramaSum() {
     };
   }
   function editView(save, from, to) {
+    modal.dataset.mphoneBack = 'dramaSaveBack';
     var busy = false, n = total(), gone = !!save && !from;   // gone：这一段的原文已经删了，只能改名字和文字
     modal.innerHTML = '<div class="mine-acc-title">' + (save ? '存档' : '新建存档') + '</div>' +
       '<div class="field-label">名字</div><input class="field-input" data-k="title" maxlength="20" placeholder="这一段讲的是哪件事（可以让 TA 起）">' +
@@ -263,7 +265,7 @@ function openDramaSum() {
       '<div style="display:flex;gap:8px;"><button class="action-btn btn-preset" data-a="merge" style="flex:1;padding:9px 0;">合并摘要</button><button class="action-btn btn-preset" data-a="full" style="flex:1;padding:9px 0;">总结全文</button></div>' +
       '<div class="auto-hint" style="margin:6px 2px 0;">合并摘要：把这一段每轮的摘要合起来，省。总结全文：重新读这一段再写，更细，花得多一点。</div>' +
       '<div class="mine-acc-actions">' + (save ? '<button class="mine-acc-btn mine-acc-btn-close" data-a="del">删除</button>' : '') +
-      '<button class="mine-acc-btn mine-acc-btn-close" data-a="back">返回</button><button class="mine-acc-btn mine-acc-btn-add" data-a="save">保存</button></div>';
+      '<button class="mine-acc-btn mine-acc-btn-close" id="dramaSaveBack" data-a="back">返回</button><button class="mine-acc-btn mine-acc-btn-add" data-a="save">保存</button></div>';
     var q = function(k) { return modal.querySelector('[data-k="' + k + '"]'); };
     var msg = function(t) { q('msg').textContent = t || ''; };
     var range = function() {

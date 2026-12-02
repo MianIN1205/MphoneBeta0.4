@@ -210,6 +210,7 @@ function assetModal(html) {
   ov.className = 'mine-acc-overlay open';
   ov.innerHTML = '<div class="mine-acc-modal">' + html + '</div>';
   ov.addEventListener('click', function(e) { if (e.target === ov) ov.remove(); });
+  ov.addEventListener('mphone:back', function(event) { event.preventDefault(); ov.remove(); });
   (document.querySelector('.phone') || document.body).appendChild(ov);
   return ov;
 }

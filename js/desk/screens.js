@@ -94,8 +94,8 @@ onMphoneReady(function() {
     '.feed-comment-bar.open', '#crPlusPanel.open', '#crEmojiPanel.open', '#crQuickPop.open', '#voicePop.open'
   ].concat(layerSelectors).join(',');
   var dismissSelector = [
-    '.back-btn', '.pf-back-btn', '.mine-acc-btn-close', '.btn-cancel', '[data-close]',
-    '[aria-label="关闭"]', '[aria-label="取消"]', 'button[id$="Close"]', 'button[id$="Cancel"]'
+    '.back-btn', '.pf-back-btn', '.btn-cancel', '[data-close]',
+    '[data-act="cancel"]', '[aria-label="关闭"]', '[aria-label="取消"]', 'button[id$="Close"]', 'button[id$="Cancel"]'
   ].join(',');
   var path = [], traversing = false, serial = 0;
   var virtualIds = new WeakMap(), knownLayers = new Map(), observedLayers = new WeakSet();
@@ -193,10 +193,14 @@ onMphoneReady(function() {
       document.getElementById(layer.dataset.mphoneBack).click();
       return;
     }
-    var controls = layer.querySelectorAll(dismissSelector);
+    // 弹窗可以直接提供自己的返回行为。按钮的样式不代表动作。
+    if (!layer.dispatchEvent(new Event('mphone:back', { cancelable: true }))) return;
+    var controls = layer.querySelectorAll(dismissSelector + ', button');
+    var closeLabel = /^(取消|关闭|返回|收好|知道了)$/;
     var button = Array.from(controls).find(function(control) {
       var owner = control.closest(selector);
-      return owner === layer && !control.disabled && control.getClientRects().length;
+      return owner === layer && !control.disabled && control.getClientRects().length &&
+        (control.matches(dismissSelector) || closeLabel.test(control.textContent.trim()));
     });
     if (button) button.click();
     if (visible(layer) && layer.classList.contains('open')) {

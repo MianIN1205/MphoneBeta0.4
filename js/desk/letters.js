@@ -112,7 +112,9 @@ function letterAskReply(l) {
     renderLetters();
   });
 }
-document.getElementById('letterViewClose').addEventListener('click', function() { document.getElementById('letterViewOverlay').classList.remove('open'); letterViewing = null; });
+function closeLetterView() { document.getElementById('letterViewOverlay').classList.remove('open'); letterViewing = null; }
+document.getElementById('letterViewClose').addEventListener('click', closeLetterView);
+document.getElementById('letterViewOverlay').addEventListener('mphone:back', function(event) { event.preventDefault(); closeLetterView(); });
 document.getElementById('letterViewDel').addEventListener('click', function() {
   var l = letterViewing;
   if (!l) return;
@@ -140,6 +142,7 @@ function openLetterSealed(l) {
 function closeLetterSealed() { document.getElementById('letterSealedOverlay').classList.remove('open'); letterSealed = null; }
 document.getElementById('letterSealedCancel').addEventListener('click', closeLetterSealed);
 closeOnBackdrop(document.getElementById('letterSealedOverlay'), closeLetterSealed);
+document.getElementById('letterSealedOverlay').addEventListener('mphone:back', function(event) { event.preventDefault(); closeLetterSealed(); });
 document.getElementById('letterSealedSave').addEventListener('click', function() {
   var l = letterSealed, inp = document.getElementById('letterSealedDate');
   if (!l) return;

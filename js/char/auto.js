@@ -124,6 +124,7 @@ function autoSendMessage(idx) {
     if (ctrl.signal.aborted) return;
     text = stripQuotes(text);
     var viewing = appChatRoom.classList.contains('active') && openingChatCharIdx === idx;
+    var foreground = document.visibilityState === 'visible';
     var showNow = viewing;   // 聊天室开着就画进聊天列表（停在剧情那边时也画，切回来就看得到），另一边的按钮冒小红点
     if (viewing && typeof crMarkOtherView === 'function') crMarkOtherView(true);
     if (typeof replyTakeTags === 'function') text = replyTakeTags(char, text);   // 和正式回复取同一张标签表（js/chat/reply.js）：改密码、星星、待关心、记下持有
@@ -142,7 +143,7 @@ function autoSendMessage(idx) {
     saveHistories();
     // 主动发来消息的角色出现在消息列表
     if (!char.inChat) { char.inChat = true; saveCharList(); }
-    if (!viewing) {
+    if (!viewing || !foreground) {
       chatUnread[char.id] = (chatUnread[char.id] || 0) + added.length;
       mphoneStore.save('mphone_unread', chatUnread);
       if (typeof showInAppNotice === 'function') showInAppNotice(char, added);
@@ -188,13 +189,15 @@ function autoTick() {
     }
     var plan = autoNext[char.id] || (autoNext[char.id] = {});
     var interval = JSON.stringify([a.mode, a.fixedMin, a.randMin, a.randMax]);
+    var history = getChatHistory(idx), last = history[history.length - 1];
+    var lastMessageAt = (last && last.time) || 0;
     function nextFor(kind, enabled, sig) {
       if (!enabled) {
         if (plan[kind]) { delete plan[kind]; changed = true; }
         return null;
       }
       if (!plan[kind] || plan[kind].sig !== sig || !Number.isFinite(plan[kind].at)) {
-        plan[kind] = kind === 'msg' ? autoMessagePlan(a, now, sig) : { at: now + autoDelay(a), sig: sig };
+        plan[kind] = kind === 'msg' ? autoMessagePlan(a, lastMessageAt || now, sig) : { at: now + autoDelay(a), sig: sig };
         changed = true;
       }
       return plan[kind];
@@ -206,14 +209,13 @@ function autoTick() {
       changed = true;
     }
     if (char._autoBusy || (typeof genBusyChar === 'function' && genBusyChar(char))) return;
-    var viewing = appChatRoom.classList.contains('active') && openingChatCharIdx === idx;
-    var history = getChatHistory(idx), last = history[history.length - 1];
-    var lastMessageAt = (last && last.time) || 0;
-    var activeAt = Math.max(char._lastChatAt || 0, lastMessageAt);
+    // 只在用户看得见当前角色的聊天室时暂缓，浏览本身不改变排期。
+    var viewing = document.visibilityState === 'visible' &&
+      appChatRoom.classList.contains('active') && openingChatCharIdx === idx;
     // 重开时可以沿用保存的排期，但最近发过消息的话，必须重新等够聊天间隔。
     var retryCount = msg && msg.retryFor === lastMessageAt ? msg.retryCount || 0 : 0;
     var messageDue = msg && now >= (retryCount ? msg.at : Math.max(msg.at, lastMessageAt + msg.delay))
-      && !viewing && now - activeAt >= AUTO_QUIET_MS;
+      && !viewing && now - lastMessageAt >= AUTO_QUIET_MS;
     var postDue = post && now >= post.at;
     if (!messageDue && !postDue) return;
     var run, reserved;
@@ -248,7 +250,7 @@ function autoTick() {
         next.retryFor = lastMessageAt;
       }
       saveMessagePlan(next);
-      var currentRoom = appChatRoom.classList.contains('active') && charList[openingChatCharIdx] === char && currentCrSubView === 'chat';
+      var currentRoom = document.visibilityState === 'visible' && appChatRoom.classList.contains('active') && charList[openingChatCharIdx] === char && currentCrSubView === 'chat';
       if (currentRoom) showErrNotice(err, document.getElementById('chatMsgList'), document.getElementById('chatRoomEmpty'), requestConfig, history, 'auto-message');
       else errRemember(history, err, requestConfig, { anchor: history[history.length - 1], operation: 'auto-message' });
       if (!retry && !currentRoom) showToast('「' + charAuthor(char).name + '」想发主动消息，但发送失败：' + explanation.title, 'error');
@@ -261,16 +263,12 @@ function autoTick() {
   if (changed) mphoneStore.save('mphone_auto_next', autoNext);
 }
 
-// 记录最近一次聊天时间：发消息、打字、离开聊天室都算，之后 AUTO_QUIET_MS 内不发主动消息
+// 只给实际消息保留最短静默时间，翻看或输入草稿不延后排期。
 var AUTO_QUIET_MS = 5 * 60000;
 function markChatActive() { var c = charList[openingChatCharIdx]; if (c) c._lastChatAt = Date.now(); }
-document.getElementById('crInput').addEventListener('input', markChatActive);
-document.getElementById('crInput').addEventListener('keydown', function(e) {
-  if (e.key === 'Enter' && !e.shiftKey) markChatActive();
+document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState === 'hidden') autoTick();
 });
-new MutationObserver(function() {
-  if (!appChatRoom.classList.contains('active')) markChatActive();   // 刚离开聊天室
-}).observe(appChatRoom, { attributes: true, attributeFilter: ['class'] });
 
 // 动态里的收藏状态要用到后面脚本的函数，等全部加载完再画
 onMphoneReady(function() {
