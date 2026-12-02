@@ -215,12 +215,13 @@
 }
 
 /* 见面：虚拟 AR 与实体设备入口 */
-#appMeet .meet-nav { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px;
-  width: min(270px, calc(100% - 32px)); margin: 8px auto 10px; border-radius: 28px;
+#appMeet .meet-nav { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px;
+  width: min(310px, calc(100% - 32px)); margin: 8px auto 10px; border-radius: 28px;
   background: #e9dbe0; box-shadow: inset 0 1px 4px #6c4d5b1f; flex: 0 0 auto; }
-.meet-nav-thumb { position: absolute; inset: 4px auto 4px 4px; width: calc(50% - 4px); border-radius: 24px;
+.meet-nav-thumb { position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / 3); border-radius: 24px;
   background: #fffbfd; box-shadow: 0 2px 6px #754e652b; transition: transform .2s ease; }
-.meet-nav.stackchan .meet-nav-thumb { transform: translateX(100%); }
+.meet-nav[data-page="live2d"] .meet-nav-thumb { transform: translateX(100%); }
+.meet-nav[data-page="stackchan"] .meet-nav-thumb { transform: translateX(200%); }
 .meet-nav button { position: relative; border: 0; background: none; min-height: 34px; border-radius: 24px;
   color: #765f6c; font: inherit; font-size: 13px; cursor: pointer; }
 .meet-nav button[aria-pressed="true"] { color: #ad4765; font-weight: 600; }

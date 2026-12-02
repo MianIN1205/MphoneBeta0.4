@@ -55,7 +55,8 @@
     activePage = page;
     document.getElementById('meetAr').hidden = page !== 'ar';
     document.getElementById('meetStackChan').hidden = page !== 'stackchan';
-    screen.querySelector('.meet-nav').classList.toggle('stackchan', page === 'stackchan');
+    document.getElementById('meetLive2D').hidden = page !== 'live2d';
+    screen.querySelector('.meet-nav').dataset.page = page;
     tabs.forEach(function(tab) {
       tab.setAttribute('aria-pressed', String(tab.dataset.meet === page));
     });
