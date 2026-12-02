@@ -43,7 +43,13 @@ const CORE = ['./', './index.html', './manifest.webmanifest',
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(CACHE).then(function (cache) { return cache.addAll(CORE); })
+    caches.open(CACHE).then(function (cache) {
+      // 同版本只改公告时更新公告缓存。首次安装、新版本仍完整预缓存。
+      return Promise.all([cache.match('./index.html'), cache.match('./js/core/boot.js?v=' + V)]).then(function (hits) {
+        if (!hits.every(Boolean)) return cache.addAll(CORE);
+        return cache.add(new Request(new URL('./js/settings/whatsnew.js?v=' + V, SCOPE), { cache: 'reload' }));
+      });
+    })
       .then(function () { return self.skipWaiting(); })
   );
 });
