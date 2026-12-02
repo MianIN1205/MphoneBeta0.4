@@ -257,9 +257,19 @@
     document.getElementById('minePersonaInput').value = acc ? (acc.persona || '') : '';
     document.getElementById('mineBirthInput').value = acc ? (acc.birthday || '') : '';
     mineEditOverlay.classList.add('open');
+    fitMineEditViewport();
     mineNicknameInput.focus();
   }
 
+  function fitMineEditViewport() {
+    var viewport = window.visualViewport;
+    if (!viewport || !mineEditOverlay.classList.contains('open')) return;
+    var bounds = mineEditOverlay.parentElement.getBoundingClientRect();
+    mineEditOverlay.style.setProperty('--mine-edit-top', Math.max(0, viewport.offsetTop - bounds.top, (document.getElementById('statusBar')?.getBoundingClientRect().bottom || 0) - bounds.top) + 'px');
+    mineEditOverlay.style.setProperty('--mine-edit-bottom', Math.max(0, bounds.bottom - viewport.offsetTop - viewport.height) + 'px');
+  }
+  window.visualViewport?.addEventListener('resize', fitMineEditViewport);
+  window.visualViewport?.addEventListener('scroll', fitMineEditViewport);
   function closeMineEdit() { mineEditOverlay.classList.remove('open'); }
 
   mineEditBtn.addEventListener('click', function() { openMineEdit('edit'); });

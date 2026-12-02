@@ -13,6 +13,7 @@ var WN_INTRO = [
   '· 记得常备份：iPhone 删掉桌面图标会连数据一起清空'
 ];
 var WN_NOTES = [
+  { v: 206, d: "12月2日", items: ["启动｜下载脚本和读本地数据并行，初始化时点桌面图标会有反馈。","修改资料｜键盘弹出后只滚中间表单，标题和取消、保存留在框内。","更新通知｜使用三个独立按钮处理退订、确认本版和下次再提醒。"] },
   { v: 205, d: '12月2日', items: ['侧滑关闭弹窗时走取消或关闭，剧情存档编辑先退回列表。', '停在聊天室切到后台后可触发主动消息，查看聊天不会重算间隔。'] },
   { v: 204, d: '12月2日', items: ['应用、子页与弹窗统一逐层返回。', '语音和视频通话侧滑收起，保留状态栏入口或视频浮窗。'] },
   { v: 203, d: '12月2日', items: ['Chat 内支持按页面层级返回，从角色设置回到对话、聊天列表和桌面。', '「见面」加上 Live2D 页签，模型功能待开发。'] },
@@ -52,17 +53,44 @@ function wnSetEnabled(enabled) {
   var toggle = document.getElementById('wnNotesOn');
   if (toggle) toggle.checked = enabled;
 }
-function wnShow(title, lines, okText, offText, onOff) {
+function wnShow(title, lines, okText, offText, onOff, onRead) {
   var ov = document.createElement('div');
   ov.className = 'mine-acc-overlay open';
   ov.innerHTML = '<div class="mine-acc-modal"><div class="mine-acc-title"></div><div class="stk-hint wn-text"></div>' +
     '<div class="mine-acc-actions"><button class="mine-acc-btn mine-acc-btn-close"></button><button class="mine-acc-btn mine-acc-btn-add"></button></div></div>';
   ov.querySelector('.mine-acc-title').textContent = title;
-  ov.querySelector('.wn-text').textContent = lines.join('\n');
+  var content = ov.querySelector('.wn-text');
+  content.textContent = lines.join('\n');
   ov.querySelector('.wn-text').style.cssText = 'white-space:pre-line;font-size:12.5px;color:#776;max-height:50vh;overflow-y:auto;';
   var off = ov.querySelector('.mine-acc-btn-close'), ok = ov.querySelector('.mine-acc-btn-add');
   off.textContent = offText; ok.textContent = okText;
-  ok.addEventListener('click', function() { ov.remove(); });
+  ok.addEventListener('click', function() { ov.remove(); if (onRead) onRead(); });
+  if (onRead) {
+    ov.classList.add('wn-update-overlay');
+    content.replaceChildren();
+    lines.forEach(function(line) {
+      if (!line) return;
+      var item = document.createElement('div');
+      var split = line.indexOf('｜');
+      if (split >= 0) {
+        var heading = document.createElement('strong');
+        heading.textContent = line.slice(0, split).replace(/^· /, '');
+        item.append(document.createTextNode('· '), heading, document.createTextNode('  ' + line.slice(split + 1)));
+      } else {
+        item.textContent = line;
+        if (line.startsWith('【')) item.className = 'wn-date';
+      }
+      content.appendChild(item);
+    });
+    off.setAttribute('aria-label', '拒收TD，退订更新通知');
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'mine-acc-btn wn-close';
+    close.textContent = '关闭';
+    close.title = '下次打开时再提醒';
+    close.addEventListener('click', function() { ov.remove(); });
+    ok.parentElement.appendChild(close);
+  }
   off.addEventListener('click', function() { ov.remove(); if (onOff) onOff(); });
   (document.querySelector('.phone') || document.body).appendChild(ov);
 }
@@ -71,25 +99,33 @@ function wnCheck() {
   var cur = parseInt(MPHONE_V, 10), seen = parseInt(wnGet('mphoneSeenV'), 10);
   var fresh = WN_NOTES.filter(function(n) { return !(n.v <= seen); });
   if (seen >= cur) return;
-  wnSet('mphoneSeenV', String(cur));
   if (!seen) {
+    wnSet('mphoneSeenV', String(cur));
     var lines = WN_INTRO.concat(fresh.length ? ['', '最近更新：'].concat(wnTimeline(fresh)) : []);
     wnShow('欢迎来到眠花糖机', lines, '确认', '拒收', function() { wnSetEnabled(false); });
     return;
   }
   if (!fresh.length || wnGet('mphoneNoteOff')) return;
-  wnShow('小手机更新了 · v' + cur, wnTimeline(fresh), '确认', '拒收', function() { wnSetEnabled(false); showToast('之后不会再弹了，设置 → 辅助功能里能再打开', 'plain'); });
+  if (document.querySelector('.wn-update-overlay.open')) return;
+  function markRead() { wnSet('mphoneSeenV', String(cur)); }
+  wnShow('眠花糖机更新 · v' + cur, wnTimeline(fresh), '知道了', '拒收TD', function() {
+    markRead();
+    wnSetEnabled(false);
+    showToast('已退订更新通知，设置 → 辅助功能里可以重新开启', 'plain');
+  }, markRead);
 }
 onMphoneReady(function() {
   mphoneBootVisible.then(function() {
-    var reminder = document.getElementById('backupRemindOverlay');
-    if (!reminder || !reminder.classList.contains('open')) { wnCheck(); return; }
+    function occupied() {
+      return document.querySelector('#backupRemindOverlay.open, .app-screen.active, #settingsScreen.active');
+    }
+    if (!occupied()) { wnCheck(); return; }
     var observer = new MutationObserver(function() {
-      if (reminder.classList.contains('open')) return;
+      if (occupied()) return;
       observer.disconnect();
       wnCheck();
     });
-    observer.observe(reminder, { attributes: true, attributeFilter: ['class'] });
+    observer.observe(document.querySelector('.phone'), { subtree: true, attributes: true, attributeFilter: ['class'] });
   });
 });
 

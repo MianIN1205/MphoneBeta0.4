@@ -15,7 +15,7 @@ document.body.classList.toggle('phone-fullscreen', mphoneInitialFull);
 
 // 版本号：index.html 里的样式、boot.js 和下面加载的脚本网址都带 ?v=这个数，sw.js 里也是同一个（改了东西推之前跑 tools/bump-version.py 一起加一）。
 // 这样新的页面只会要新版本的文件、旧页面只要旧的，不会像以前网慢时那样新页面配上手机里存的旧脚本（外观里图标预设空着，用户遇到过）
-var MPHONE_V = '205';
+var MPHONE_V = '206';
 document.querySelectorAll('[data-app-version]').forEach(function(node) {
   node.textContent = 'v' + MPHONE_V;
 });
@@ -145,18 +145,47 @@ function hideBootSplash() {
 }
 var bootSplashFallback = setTimeout(hideBootSplash, 10000);
 
-// 有桌面快照时先显示首屏，初始化完成前暂时屏蔽交互。
+// 首屏提前出现时，记住最后点到的桌面入口，等该页面的事件初始化后打开。
 var bootDeskPreview = document.getElementById('bootSplash') && document.getElementById('deskGrid').classList.contains('desk-ready');
 var bootPhone = document.querySelector('.phone');
-function finishBoot() {
-  if (bootDeskPreview) bootPhone.inert = false;
-  hideBootSplash();
+var bootTargetId = '';
+var bootStatus = null;
+function rememberDesktopTap(event) {
+  var target = event.target.closest('#deskGrid .dock-item[id], .phone > .dock .dock-item[id]');
+  if (!target) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  bootTargetId = target.id;
+  if (!bootStatus) {
+    bootStatus = document.createElement('div');
+    bootStatus.className = 'boot-tap-status';
+    bootStatus.setAttribute('role', 'status');
+    bootPhone.appendChild(bootStatus);
+  }
+  bootStatus.textContent = '正在打开「' + (target.querySelector('.dock-label')?.textContent || '应用') + '」…';
 }
-if (bootDeskPreview) {
-  bootPhone.inert = true;
+bootPhone.addEventListener('click', rememberDesktopTap, true);
+function finishBoot() {
+  bootPhone.removeEventListener('click', rememberDesktopTap, true);
+  if (bootStatus) bootStatus.remove();
   hideBootSplash();
-  // 快照已经揭开载入页，仍为初始化异常保留交互恢复。
-  bootSplashFallback = setTimeout(finishBoot, 10000);
+  var target = bootTargetId && document.getElementById(bootTargetId);
+  bootTargetId = '';
+  if (target) target.click();
+}
+if (bootDeskPreview) hideBootSplash();
+
+// 下载可以与读取本地数据并行。执行顺序仍由原来的脚本列表保证。
+if (/^https?:$/.test(location.protocol)) {
+  var preloadScripts = document.createDocumentFragment();
+  MPHONE_SCRIPTS.forEach(function(src) {
+    var hint = document.createElement('link');
+    hint.rel = 'preload';
+    hint.as = 'script';
+    hint.href = src + '?v=' + MPHONE_V;
+    preloadScripts.appendChild(hint);
+  });
+  document.head.appendChild(preloadScripts);
 }
 
 mphoneStore.init().then(function() {

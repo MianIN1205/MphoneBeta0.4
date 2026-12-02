@@ -508,3 +508,30 @@
 .private-card-gift .private-gift-ribbon b { left: calc(var(--gift-ribbon-x) - 1px); height: 27px; transform: rotate(-14deg); }
 .chat-msg-row .chat-msg-bubble.private-card-gift { padding-top: 13px; }
 .private-card-gift .private-card-title, .private-card-gift .private-card-note { margin-left: 30%; }
+
+/* 更新提醒的三个动作 */
+.wn-update-overlay .mine-acc-actions { gap: 6px; }
+.wn-update-overlay .mine-acc-actions button { flex: 1 1 0; min-width: 0; padding-inline: 4px; white-space: nowrap; }
+.wn-update-overlay .mine-acc-btn-close { background: #f1e3e3; color: #844b50; }
+.wn-update-overlay .mine-acc-btn-add { background: #C4D8C8; color: #42644c; font-weight: 650; }
+.wn-update-overlay .wn-close { background: #eee9ec; color: #625860; }
+
+.wn-update-overlay .wn-text > div + div { margin-top: 8px; }
+.wn-update-overlay .wn-text strong { color: #473b45; }
+.wn-update-overlay .wn-date { color: #857681; }
+
+.boot-tap-status {
+  position: absolute;
+  z-index: 500;
+  bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 36px);
+  padding: 8px 13px;
+  border-radius: 12px;
+  background: #fff8fc;
+  color: #594956;
+  box-shadow: 0 4px 16px rgba(58, 37, 54, .16);
+  font-size: 12px;
+  pointer-events: none;
+}

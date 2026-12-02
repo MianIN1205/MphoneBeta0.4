@@ -91,6 +91,22 @@
   display: flex; flex-direction: column; gap: 12px;
 }
 
+#mineEditOverlay > .mine-acc-modal {
+  box-sizing: border-box;
+  max-height: calc(100% - 20px);
+}
+#mineEditOverlay .mine-acc-title,
+#mineEditOverlay .mine-acc-actions { flex-shrink: 0; }
+#mineEditOverlay .mine-edit-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#mineEditOverlay .mine-edit-fields > * { flex-shrink: 0; }
+
 .mine-field-row {
   display: flex; align-items: center; gap: 10px;
 }
@@ -286,3 +302,5 @@
   stroke: #D05858; stroke-width: 2; fill: none;
   stroke-linecap: round; stroke-linejoin: round;
 }
+
+#mineEditOverlay { top: var(--mine-edit-top, 0px); bottom: var(--mine-edit-bottom, 0px); }
