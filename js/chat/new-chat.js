@@ -56,12 +56,14 @@ function openNewChatModal() {
 
     newChatList.appendChild(item);
   });
+  newChatOverlay.hidden = false;
   newChatOverlay.classList.add('open');
   newChatList.scrollTop = 0;
 }
 
 function closeNewChatModal() {
   newChatOverlay.classList.remove('open');
+  newChatOverlay.hidden = true;
   selectedNewChatIndex = -1;
 }
 

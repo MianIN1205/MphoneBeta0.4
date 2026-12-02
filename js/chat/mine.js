@@ -258,15 +258,23 @@
     document.getElementById('mineBirthInput').value = acc ? (acc.birthday || '') : '';
     mineEditOverlay.classList.add('open');
     fitMineEditViewport();
-    mineNicknameInput.focus();
+    mineNicknameInput.focus({ preventScroll: true });
+    requestAnimationFrame(fitMineEditViewport);
   }
 
   function fitMineEditViewport() {
     var viewport = window.visualViewport;
     if (!viewport || !mineEditOverlay.classList.contains('open')) return;
-    var bounds = mineEditOverlay.parentElement.getBoundingClientRect();
-    mineEditOverlay.style.setProperty('--mine-edit-top', Math.max(0, viewport.offsetTop - bounds.top, (document.getElementById('statusBar')?.getBoundingClientRect().bottom || 0) - bounds.top) + 'px');
-    mineEditOverlay.style.setProperty('--mine-edit-bottom', Math.max(0, bounds.bottom - viewport.offsetTop - viewport.height) + 'px');
+    var parent = mineEditOverlay.parentElement;
+    var bounds = parent.getBoundingClientRect();
+    var scale = bounds.height / parent.offsetHeight || 1;
+    var statusBottom = document.getElementById('statusBar')?.getBoundingClientRect().bottom || 0;
+    var top = Math.max(bounds.top, viewport.offsetTop, statusBottom);
+    var bottom = Math.min(bounds.bottom, viewport.offsetTop + viewport.height);
+    if (bottom <= top) return;
+    mineEditOverlay.style.setProperty('--mine-edit-top', ((top - bounds.top) / scale) + 'px');
+    mineEditOverlay.style.setProperty('--mine-edit-bottom', ((bounds.bottom - bottom) / scale) + 'px');
+    mineEditOverlay.style.setProperty('--mine-edit-height', Math.max(0, (bottom - top) / scale - 20) + 'px');
   }
   window.visualViewport?.addEventListener('resize', fitMineEditViewport);
   window.visualViewport?.addEventListener('scroll', fitMineEditViewport);

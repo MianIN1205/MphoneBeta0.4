@@ -93,7 +93,10 @@
 
 #mineEditOverlay > .mine-acc-modal {
   box-sizing: border-box;
-  max-height: calc(100% - 20px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: var(--mine-edit-height, calc(100% - 20px));
+  overflow: hidden;
 }
 #mineEditOverlay .mine-acc-title,
 #mineEditOverlay .mine-acc-actions { flex-shrink: 0; }
