@@ -44,3 +44,39 @@
 
 .cr-select-bar { gap: 4px; }
 .cr-select-bar .cr-sel-btn { padding-inline: 7px; white-space: nowrap; }
+
+/* 撤回时选择角色是否可见，沿用确认框的返回与取消行为。 */
+#confirmOverlay.recall-choice .book-del-confirm-box {
+  width: min(252px, calc(100% - 32px));
+  padding: 16px 15px 8px;
+  border-radius: 18px;
+  background: #fff9fc;
+}
+#confirmOverlay.recall-choice .book-del-confirm-title {
+  margin: 0 0 4px;
+  color: #443740;
+}
+#confirmOverlay.recall-choice #confirmDesc {
+  margin: 0 0 12px;
+  color: #76646f;
+}
+#confirmOverlay.recall-choice .book-del-confirm-btns { gap: 5px 8px; }
+#confirmOverlay.recall-choice #confirmOk,
+#confirmOverlay.recall-choice #confirmAlt {
+  padding: 7px 5px;
+  min-height: 34px;
+  border: 1px solid #e7d6df;
+  border-radius: 999px;
+  background: #f5e9f0;
+  color: #644858;
+  font-size: 12px;
+  font-weight: 500;
+}
+#confirmOverlay.recall-choice #confirmAlt { background: #fff9fc; }
+#confirmOverlay.recall-choice #confirmCancel {
+  padding: 5px 0;
+  min-height: 30px;
+  color: #776671;
+  font-size: 12px;
+  font-weight: 400;
+}

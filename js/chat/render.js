@@ -615,7 +615,7 @@ function renderRecallNotice(m, list, empty) {
     crStick(list);
     return el;
   }
-  el.appendChild(document.createTextNode('你撤回了一条消息'));
+  el.appendChild(document.createTextNode(m.recallVisibleToChar === true ? '你撤回了一条消息（TA 能看见）' : '你撤回了一条消息'));
   if (m.recalledText) {
     var re = document.createElement('span');
     re.className = 'cr-recall-reedit';

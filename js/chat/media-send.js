@@ -15,7 +15,26 @@ var visionFallbackForm = {
 var visionFallbackToggle = document.getElementById('visionFallbackToggle');
 var visionFallbackCfg = Object.assign({ url: '', key: '', model: '', enabled: false }, mediaCfg.visionFallback || {});
 
+function paintMediaSummary(id, enabled, model, defaultLabel) {
+  var summary = document.getElementById(id);
+  summary.classList.toggle('is-enabled', !!enabled);
+  summary.textContent = enabled ? '已启用 · ' + (model || defaultLabel) : '未启用';
+  summary.title = summary.textContent;
+}
+
+function paintImageSummary() {
+  document.getElementById('mediaImageSummary').textContent =
+    '原图' + (mediaCfg.vision ? '开启' : '关闭') + ' · 副识图' + (visionFallbackCfg.enabled ? '开启' : '关闭');
+}
+
+function paintVoiceSummary() {
+  document.getElementById('mediaVoiceSummary').textContent =
+    (mediaCfg.voiceMode === 'text' ? '转成文字' : '发送音频') + ' · 副模型' + (sttEnabled() ? '开启' : '关闭');
+}
+
 function paintVisionFallback() {
+  paintImageSummary();
+  paintMediaSummary('visionFallbackSummary', visionFallbackCfg.enabled, visionFallbackCfg.model, '未选模型');
   visionFallbackToggle.textContent = visionFallbackCfg.enabled ? '停用' : '启用';
   visionFallbackToggle.setAttribute('aria-pressed', String(!!visionFallbackCfg.enabled));
 }
@@ -47,6 +66,7 @@ visionFallbackToggle.addEventListener('click', function() {
 paintVisionFallback();
 
 function fillMediaForm() {
+  paintVoiceSummary();
   document.getElementById('mediaVision').checked = mediaCfg.vision;
   document.getElementById('mediaLiveStt').checked = mediaCfg.liveStt !== false;
   document.querySelectorAll('#mediaVoiceRow .pf-radio-btn').forEach(function(b) {
@@ -58,6 +78,7 @@ function fillMediaForm() {
 }
 document.getElementById('mediaVision').addEventListener('change', function() {
   mediaCfg.vision = this.checked;
+  paintImageSummary();
   mphoneStore.save('mphone_media_cfg', mediaCfg);
 });
 document.getElementById('mediaLiveStt').addEventListener('change', function() {
@@ -79,6 +100,8 @@ function sttEnabled() {
   return sttCfg.enabled === undefined ? !!(sttCfg.url || sttCfg.key || sttCfg.model) : sttCfg.enabled;
 }
 function paintSttToggle() {
+  paintVoiceSummary();
+  paintMediaSummary('sttSummary', sttEnabled(), sttCfg.model, 'whisper-1');
   sttToggle.textContent = sttEnabled() ? '停用' : '启用';
   sttToggle.setAttribute('aria-pressed', String(sttEnabled()));
 }

@@ -23,7 +23,7 @@ document.getElementById('memExportBtn').addEventListener('click', function() {
   };
   chooseBackupFormat(async function(light) {
     try {
-      var file = await makeBackupFile(JSON.stringify(data, light ? backupTextOnly : null), light, char.charAlias || char.charName || '未命名');
+      var file = await makeBackupFile(stringifyBackup(data, light, [data.chat, data.drama]), light, char.charAlias || char.charName || '未命名');
       downloadBlob(file.blob, file.name);
       showToast('✓ 已导出', 'success');
     } catch (err) {

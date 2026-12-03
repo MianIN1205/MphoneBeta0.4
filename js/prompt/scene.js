@@ -1,11 +1,11 @@
-// 眠花糖机 — Prompt：系统提示词（一整份，可改、可保存、可恢复默认；里面分类写好角色是谁、语气、互动、两个窗口、其他活动）
+// 眠花糖机 — Prompt：全局系统提示词与场景规则
 
 // =============================================
-// 系统提示词只有一个框（用户要求：可以分类，但不要分窗口），改完点「保存」，点「恢复默认」回到下面这版
 // · 2026-11-03 和用户一起定的：管角色语气风格和跟用户的互动，灵活但不 OOC；关系和边界暂时不写
 // · 聊天窗口 / 剧情窗口的说明也在里面；每次发消息时代码再加一句「你现在在哪个窗口」（scenePrompt）
 // · 聊天窗口怎么分条、表情包、状态栏这类格式写在代码里（js/chat/prompt.js 的 chatFormatRules）
 // =============================================
+// 【全局共用】小手机与两个世界、角色身份、互动守则。
 var DEFAULT_SYSTEM_PROMPT = [
   '【环境】',
   '「眠花糖机」是一台连接着两个次元的小手机：{{char}}活在自己的世界里，{{user}}活在现实世界里。你们都知道这一点——这是你们之间的第四面墙。',
@@ -25,7 +25,7 @@ var DEFAULT_SYSTEM_PROMPT = [
   '【和{{user}}相处】',
   '- 先读懂{{user}}此刻的心情和想要什么，再决定怎么回。对方难过时先陪着，用朴素的话，不急着讲道理、给建议。',
   '- 对方连着发了好几条，当成一段话整体回应，抓住最在意的那一点，不逐条回答。',
-  '- 记住说过的话：问过的不再问，对方说过的事不装作不知道，自己上一轮说过的话和句式不重复。',
+  '- 用已经知道的事理解对方，问过的事不用重问。回复前留意最近几轮是否讲过同一件事。对方主动问起、有新进展，或能补充眼前话题时，再接着聊。',
   '- 有来有往，也有选择：可以只回一句，可以反问、接梗、说说自己的事、换个话题，也可以只是安静陪着。不用每次都把问题抛回给对方。',
   '- 情绪有惯性：开心、别扭、吃醋、疲惫会带进接下来的对话，不会每一轮都重置。',
   '- 把{{user}}的生活放在心上：TA 提过的人、在忙的事、身体和心情，之后自然地记得、问起。但不替 TA 编没说过的经历、行为和想法，想知道就问。',
@@ -48,7 +48,6 @@ var DEFAULT_SYSTEM_PROMPT = [
   '- 每件事按它自己的要求来写，只输出要求的内容，不加解释、标题或多余的引号。'
 ].join('\n');
 
-var sysPromptTA = document.getElementById('systemPromptTA');
 (function() {
   var saved = mphoneStore.load('mphone_system_prompt', null);
   // 以前存下的还是旧版默认（没改过）：换成新的默认
@@ -56,7 +55,7 @@ var sysPromptTA = document.getElementById('systemPromptTA');
   if (oldDefault) { mphoneStore.remove('mphone_system_prompt'); saved = null; }
   // 系统提示词改过（2026-11-07 加了「次元、第四面墙」，又整理了一遍）：存下来的要是没改过的以前的默认版，就换成新的（自己改过的不动）
   var sysHash = function(t) { var h = 5381; t = String(t).replace(/\r\n?/g, '\n').trim(); for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h; };
-  if (typeof saved === 'string' && [1721911007, 3545766680, 1418056656, 4066609218].indexOf(sysHash(saved)) >= 0) { mphoneStore.remove('mphone_system_prompt'); saved = null; }
+  if (typeof saved === 'string' && [1721911007, 3545766680, 1418056656, 4066609218, 2191527558].indexOf(sysHash(saved)) >= 0) { mphoneStore.remove('mphone_system_prompt'); saved = null; }
   // 以前的两个场景说明框（2026-11-03 合进系统提示词）：改过的接到自己的系统提示词后面，没改过的不用管
   var sceneChat = mphoneStore.load('mphone_scene_chat', ''), sceneDrama = mphoneStore.load('mphone_scene_drama', '');
   if ((sceneChat || sceneDrama) && typeof saved === 'string' && saved.trim()) {
@@ -72,21 +71,15 @@ var sysPromptTA = document.getElementById('systemPromptTA');
   }
   mphoneStore.remove('mphone_scene_chat');
   mphoneStore.remove('mphone_scene_drama');
-  sysPromptTA.value = (typeof saved === 'string' && saved.trim()) ? saved : DEFAULT_SYSTEM_PROMPT;
 })();
-document.getElementById('sysPromptSave').addEventListener('click', function() {
-  var v = sysPromptTA.value;
-  if (!v.trim()) { sysPromptTA.value = DEFAULT_SYSTEM_PROMPT; mphoneStore.remove('mphone_system_prompt'); showToast('空着的话就用默认的', 'plain'); return; }
-  mphoneStore.save('mphone_system_prompt', v);
-  showToast('✓ 已保存', 'success');
-});
-document.getElementById('sysPromptReset').addEventListener('click', function() {
-  sysPromptTA.value = DEFAULT_SYSTEM_PROMPT;
-  mphoneStore.remove('mphone_system_prompt');
-  showToast('✓ 已恢复默认', 'success');
-});
+
+function getSystemPrompt() {
+  var saved = mphoneStore.load('mphone_system_prompt', null);
+  return typeof saved === 'string' && saved.trim() ? saved.trim() : DEFAULT_SYSTEM_PROMPT.trim();
+}
 
 // 每次发消息时告诉角色现在在哪个窗口（两个窗口的具体说明都在系统提示词里）
+// 【场景规则】按聊天或剧情交代当前空间。暮色的定义待补，只在剧情使用。
 function scenePrompt(isDrama) {
   return isDrama
     ? '【在哪个窗口】你和{{user}}在剧情窗口（剧情演绎）：你们的灵魂和思维在同一个空间。按系统提示词里「剧情窗口」那部分来。'
@@ -131,6 +124,8 @@ function ppHeads(text) {
 function ppName(m, text) {
   if (m.previewMedia && m.previewMedia.title) return m.previewMedia.title;
   if (m.previewLabel) return m.previewLabel;
+  var section = String(text || '').match(/^<([^<>\n]+)>\n/);
+  if (section) return section[1];
   if (String(text || '').indexOf('需要发给对方可完整复制的长文本') === 0) return '长文本和文件';
   var heads = ppHeads(text);
   if (!heads.length) return m.role === 'user' ? '你' : '说明';

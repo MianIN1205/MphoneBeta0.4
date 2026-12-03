@@ -139,7 +139,18 @@ msgCtxMenu.addEventListener('click', function(e) {
   } else if (act === 'regen') {
     regenerateLast();
   } else if (act === 'recall') {
-    recallMsg(t);
+    if (t.msg.role === 'user') {
+      openConfirm('撤回消息', function() { recallMsg(t, false); }, {
+        storageChoice: true,
+        recallChoice: true,
+        desc: '撤回后，TA 能看到原内容吗？',
+        okText: 'TA 不知道',
+        alt: 'TA 能看见',
+        onAlt: function() { recallMsg(t, true); }
+      });
+    } else {
+      recallMsg(t);
+    }
   } else if (act === 'delete') {
     if (t.deleteError) openConfirm('删除这条报错提示？', t.deleteError);
     else openConfirm('删除这条消息？删除后 TA 也不会再看到', function() { deleteMsg(t); });
@@ -176,17 +187,29 @@ function deleteMsg(t) {
   }
 }
 
-// 撤回：原位置换成撤回提示。自己的消息保留原文供「重新编辑」，TA 只知道撤回了一条消息；
-// 角色的消息由你撤回时，TA 下次回复会知道这条被撤回了（以及原本说了什么）
-function recallMsg(t) {
+// 撤回保留原文供自己重新编辑，只在选了「TA 能看见」时带给角色。
+function recallMsg(t, visibleToChar) {
   var m = t.msg;
+  var history = histOfList(t.listId);
+  var list = document.getElementById(t.listId);
+  if (!m || m.recalled || !history.includes(m) || !list.contains(t.row)) return;
   m.recalled = true;
   m.recalledBy = 'user';
+  if (m.role === 'user') {
+    m.recallVisibleToChar = visibleToChar === true;
+    if (!m.recallVisibleToChar && m.historyRef) {
+      history.forEach(function(message) {
+        if (message.quote && message.quote.ref === m.historyRef) {
+          message.quote = Object.assign({}, message.quote, { text: '[用户撤回了一条消息]' });
+        }
+      });
+      if (pendingQuote && pendingQuote.ref === m.historyRef) clearQuote();
+    }
+  }
   m.recalledText = m.role === 'assistant' ? (m.imgSrc ? '[图片]' : m.voice ? '[语音]' : (m.content || ''))
                                           : (m.imgSrc || m.sticker) ? '' : m.content;
   delete m.quote;
   delete m.status;
-  var list = document.getElementById(t.listId);
   var notice = renderRecallNotice(m, list, null);
   notice._autoTime = t.row._autoTime;
   list.insertBefore(notice, t.row);

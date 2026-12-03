@@ -951,6 +951,7 @@ function openPrivateCallScreen(ctx, mode) {
     hint.textContent = '正在等 TA 回复…';
     try {
       var name = ctx.char.charAlias || ctx.char.charName || 'TA';
+      // 【场景规则 · 通话】这一段交代通话方式、收到的媒体范围和口语回复要求。
       var callScene = '你正在和{{user}}进行' + (mode === 'video' ? '视频' : '语音') + '通话。延续聊天中的人设、称呼、亲疏和前情，用简短口语直接回应。不要输出动作描写、状态栏或聊天标签。' +
         '只根据本轮真正附带的画面或原音描述看到或听到的内容。无画面就照常聊，不猜黑屏或镜头被挡，不催用户开镜头。只有文字或转写时，不猜声音和语气。';
       var idx = charList.indexOf(ctx.char);

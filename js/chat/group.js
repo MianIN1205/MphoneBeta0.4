@@ -69,10 +69,11 @@ function groupFill(g, text) {
     '群昵称': members.map(function(c) { return groupNick(g, c); }).join('、')
   });
 }
+// 【场景规则 · 群聊】群成员、各自人设与称呼、群世界书和聊天历史。
 function buildGroupMsgs(g, history, preview) {
   var isDrama = !!(history && typeof dramaHistories !== 'undefined' && dramaHistories[g.id] === history);
   var members = groupMembers(g), acc = resolveCharAccount(g);
-  var sys = document.getElementById('systemPromptTA') ? document.getElementById('systemPromptTA').value.trim() : '';
+  var sys = getSystemPrompt();
   var roster = members.map(function(c) {
     var persona = c.builtinAssistant && typeof MIANIN_PERSONA !== 'undefined' ? MIANIN_PERSONA : c.charPersona;
     var tags = (groupAdmins(g).indexOf(c.id) >= 0 ? '（群管理员）' : '') + (groupMuteUntil(g, c.id) ? '（正在被禁言，' + new Date(groupMuteUntil(g, c.id)).getHours() + ':' + pad(new Date(groupMuteUntil(g, c.id)).getMinutes()) + ' 以前不能发言）' : '');
@@ -87,16 +88,15 @@ function buildGroupMsgs(g, history, preview) {
   }).join('\n\n');
   var userInfo = (acc.nickname ? '名字：' + acc.nickname + '\n' : '') + (acc.persona ? '人设：\n' + acc.persona + '\n' : '');
   var names = members.map(function(c) { return groupNick(g, c); });
-  var msgs = [{ role: 'system', content: groupFill(g, (MPHONE_FICTION_NOTE + (sys ? '\n\n' + sys : '')).trim()) }];
-  msgs.push({ role: 'system', content: groupFill(g,
+  var msgs = [{ role: 'system', content: promptBlock('全局共用', groupFill(g, (MPHONE_FICTION_NOTE + (sys ? '\n\n' + sys : '')).trim())) }];
+  msgs.push({ role: 'system', content: promptBlock('场景规则', groupFill(g,
     (isDrama
       ? '【群剧情】现在不是微信聊天，是群「' + (g.charName || '群聊') + '」里的人在同一个场景里的一幕。群里有{{user}}和 ' + names.join('、') + '。' +
         '这一次你要同时扮演这 ' + names.length + ' 个角色，写成连在一起的一幕：叙述、动作和对话都在同一段里，对话用引号，写清是谁说的。不要写成「名字：」一行一句。'
       : '【群聊】现在是在一个微信群「' + (g.charName || '群聊') + '」里，群里有{{user}}和 ' + names.join('、') + '。' +
         '这一次你要同时扮演群里的这 ' + names.length + ' 个角色。' +
         '每个角色按自己的人设、口吻和说话习惯来，大家彼此认识，可以互相接话、调侃、@ 对方，也都在和{{user}}聊天。') +
-    '（{{user}}是真人，由真人自己说话，绝对不要替{{user}}说话，也不要写{{user}}的反应）。' +
-    '\n\n【群成员的资料】\n' + roster + (userInfo ? '\n\n【{{user}}的资料】\n' + userInfo : '')) });
+    '（{{user}}是真人，由真人自己说话，绝对不要替{{user}}说话，也不要写{{user}}的反应）。')) + '\n\n' + promptBlock('角色资料', groupFill(g, '【群成员的资料】\n' + roster + (userInfo ? '\n\n【{{user}}的资料】\n' + userInfo : ''))) });
   // 世界书：按「是谁的」分开放（用户问过不适合某个角色怎么办）：所有成员都关联的是大家的背景；
   // 只有部分人关联的标明只和 TA 们有关，别的角色不知道、不用。同一条只放一次
   var seen = {}, wbList = [], ruleSeen = {}, wbRuleList = [], depthEntries = [], wbAfter = [];
@@ -109,7 +109,7 @@ function buildGroupMsgs(g, history, preview) {
         if (!ruleSeen[k]) {
           ruleSeen[k] = 1;
           if (depth === undefined && e.pos !== 'after') wbRuleList.push('【' + e.name + '】\n' + e.content);
-          else (depth === undefined ? wbAfter : depthEntries).push({ role: 'system', content: groupFill(g, WB_RULE_WRAP + '\n\n【' + e.name + '】\n' + e.content), promptDepth: depth, previewLabel: e.name });
+          else (depth === undefined ? wbAfter : depthEntries).push({ role: 'system', content: promptBlock('世界书', groupFill(g, WB_RULE_WRAP + '\n\n【' + e.name + '】\n' + e.content)), promptDepth: depth, previewLabel: e.name });
         }
         return;
       }
@@ -118,13 +118,13 @@ function buildGroupMsgs(g, history, preview) {
       else if (seen[k].owners.indexOf(c) < 0) seen[k].owners.push(c);
     });
   });
-  if (wbRuleList.length && typeof WB_RULE_WRAP !== 'undefined') msgs.push({ role: 'system', content: groupFill(g, WB_RULE_WRAP + '\n\n' + wbRuleList.join('\n\n')) });
+  if (wbRuleList.length && typeof WB_RULE_WRAP !== 'undefined') msgs.push({ role: 'system', content: promptBlock('世界书', groupFill(g, WB_RULE_WRAP + '\n\n' + wbRuleList.join('\n\n'))) });
   var wbGroups = {}, wbOrder = [];
   wbList.forEach(function(w) {
     var key = w.owners.length >= members.length ? '' : w.owners.map(groupLabel).join('、');
     if (w.depth !== undefined || w.after) {
       var context = key ? '只有 ' + key + ' 知道并使用本条背景。\n' : '';
-      (w.depth === undefined ? wbAfter : depthEntries).push({ role: 'system', content: groupFill(g, WB_WRAP + '\n\n' + context + w.text), promptDepth: w.depth, previewLabel: w.name });
+      (w.depth === undefined ? wbAfter : depthEntries).push({ role: 'system', content: promptBlock('世界书', groupFill(g, WB_WRAP + '\n\n' + context + w.text)), promptDepth: w.depth, previewLabel: w.name });
       return;
     }
     if (!wbGroups[key]) { wbGroups[key] = []; wbOrder.push(key); }
@@ -134,25 +134,25 @@ function buildGroupMsgs(g, history, preview) {
   wbOrder.forEach(function(key) {
     var head = key ? '【只和 ' + key + ' 有关的背景】下面这些是 ' + key + ' 那边的设定，只有 TA 心里清楚、只用在 TA 身上；群里其他角色不知道这些，也不要让他们用上。\n\n'
                    : '【大家都知道的背景】\n\n';
-    msgs.push({ role: 'system', content: groupFill(g, WB_WRAP + '\n\n' + head + wbGroups[key].join('\n\n')) });
+    msgs.push({ role: 'system', content: promptBlock('世界书', groupFill(g, WB_WRAP + '\n\n' + head + wbGroups[key].join('\n\n'))) });
   });
   var notice = (g.groupCfg && g.groupCfg.notice || '').trim();
-  if (notice) msgs.push({ role: 'system', content: groupFill(g, '【群公告】（置顶在群里，所有人都看过、都知道，大家照着它来）\n' + notice) });
+  if (notice) msgs.push({ role: 'system', content: promptBlock('群公告', groupFill(g, '【群公告】（置顶在群里，所有人都看过、都知道，大家照着它来）\n' + notice)) });
   // 系统世界书（禁词库等）：群里也注入
   if (typeof getSystemWbEntries === 'function') {
     var sysWb = getSystemWbEntries();
     if (sysWb.length) {
-      msgs.push({ role: 'system', content: groupFill(g, WB_RULE_WRAP + '\n\n' + sysWb.map(function(e) {
+      msgs.push({ role: 'system', content: promptBlock('系统世界书', groupFill(g, WB_RULE_WRAP + '\n\n' + sysWb.map(function(e) {
         return '【' + e.name + '】\n' + e.content;
-      }).join('\n\n')) });
+      }).join('\n\n'))) });
     }
   }
   var nowLine = groupNowContext(g, history);
-  if (nowLine) msgs.push({ role: 'system', content: groupFill(g, nowLine) });
+  if (nowLine) msgs.push({ role: 'system', content: promptBlock('日常与环境', groupFill(g, nowLine)) });
   var gi = typeof findCharIdx === 'function' ? findCharIdx(g.id) : -1;
   if (gi >= 0 && typeof crossSceneContext === 'function') {
     var cross = crossSceneContext(gi, isDrama);
-    if (cross) msgs.push({ role: 'system', content: groupFill(g, cross) });
+    if (cross) msgs.push({ role: 'system', content: promptBlock('跨窗口前情', groupFill(g, cross)) });
   }
   // 记录：按这个群的记忆范围和上下文上限裁；角色的话写成「名字：内容」
   var cc = groupChatCfg(g);
@@ -168,9 +168,9 @@ function buildGroupMsgs(g, history, preview) {
   }
   if (!isDrama && typeof chatSummariesForPrompt === 'function') {
     var sums = chatSummariesForPrompt(g, allRounds, allRounds.length - rounds.length);
-    if (sums.length) msgs.push({ role: 'system', content: groupFill(g, '【记忆总结】以下是这个群之前的聊天经过：\n' + sums.join('\n')) });
+    if (sums.length) msgs.push({ role: 'system', content: promptBlock('记忆总结', groupFill(g, '【记忆总结】以下是这个群之前的聊天经过：\n' + sums.join('\n'))) });
   }
-  if (rounds.length > cc.attention) msgs.push({ role: 'system', content: groupFill(g, '【注意力】下面的记录里，重点看最近 ' + cc.attention + ' 个回合；更早的只作背景。') });
+  if (rounds.length > cc.attention) msgs.push({ role: 'system', content: promptBlock('本轮重点', groupFill(g, '【注意力】下面的记录里，重点看最近 ' + cc.attention + ' 个回合；更早的只作背景。')) });
   var hist = [].concat.apply([], rounds);
   var richFrom = Math.max(0, hist.length - 20), out = [];
   hist.forEach(function(m, i) {
@@ -189,7 +189,7 @@ function buildGroupMsgs(g, history, preview) {
   });
   var fileSys = typeof filesContextFor === 'function' ? filesContextFor(hist) : null;
   if (preview) wbAfter.forEach(function(m) { m.previewZone = 'after'; });
-  return msgs.concat(fileSys ? [fileSys] : [], placePromptDepth(out, depthEntries, preview), wbAfter);
+  return orderPromptBeforeHistory(msgs).concat(fileSys ? promptTaggedRules('用户发送的文件', [fileSys]) : [], placePromptDepth(out, depthEntries, preview), wbAfter);
 }
 function groupNowContext(g, hist) {
   var c = groupChatCfg(g);
@@ -274,20 +274,20 @@ function groupDramaRules(g) {
   var trLine = cc.translate ? '外语对白后另起一行，以「〔译〕」开头给出中文翻译。' : '';
   var illus = (typeof imgUse === 'function' && imgUse('drama') === 'gen')
     ? '再另起一行写 <配图>用一两句话描述这一幕的画面</配图>，这一行也不会显示出来。' : '';
-  return [{ role: 'system', content: groupFill(g,
+  return promptTaggedRules('回复格式', [{ role: 'system', content: groupFill(g,
     '【群剧情的写法】接着这一幕往下写，四百到八百字，有画面。群里是 ' + names.join('、') + '，每人按自己的人设和口吻，可以互相接话，但不是每个人每幕都要开口。对话放在引号里，点明是谁说的。不要用「名字：」这种聊天格式，不要写投票、红包、抽奖、悄悄话、禁言。不替{{user}}说话，不写{{user}}的内心。' + langLine + trLine +
-    '在回复的最后另起一行写 <前情>用一句话概括这一幕（30 字以内，第三人称，写清楚谁做了什么）</前情>。这一行不会显示出来。' + illus) }];
+    '在回复的最后另起一行写 <前情>用一句话概括这一幕（30 字以内，第三人称，写清楚谁做了什么）</前情>。这一行不会显示出来。' + illus) }]);
 }
 function groupFormatRules(g) {
   var names = groupSpeakers(g).map(function(c) { return groupNick(g, c); });   // 被禁言的不能说话
   var cc = groupChatCfg(g);
   var langLine = cc.lang ? '这个群里大家用' + cc.lang + '说话。' : '';
   var trLine = cc.translate ? '每条消息的外语正文后另起一行，以「〔译〕」开头给出中文翻译。' : '';
-  return [{ role: 'system', content: groupFill(g,
+  return promptTaggedRules('回复格式', [{ role: 'system', content: groupFill(g,
     '【群聊回复格式】接着群里的聊天往下说：不是每个人每次都要开口，谁会接这个话题谁就说，一共 ' + groupReplyN(g) + ' 条，像真的群聊一样有来有回、有人插话。' +
     '每条单独一行，开头写说话人的名字和冒号（名字只能是：' + names.join('、') + '），比如：\n' +
     names.slice(0, 2).map(function(n, i) { return n + '：' + (i ? '我在我在！' : '在吗。'); }).join('\n') +
-    '\n行首的名字用于标记是谁在说话。正文按角色之间平时的称呼来写：已经知道对方本名的，可以照关系和语境叫本名，也可以用熟悉的称呼；只认识群昵称的人就用群昵称。\n' + (typeof gpTagRule === 'function' ? gpTagRule() : '') + groupModRule(g) + groupWhisperRule(g) + (groupPatOn(g) ? '\n有人拍了拍某个成员时，被拍的人若想回拍，在自己那一行写 <拍一拍/>，表示拍了拍{{user}}。很少用，不要每轮都拍。' : '') + '\n骰子、猜拳和正反硬币按自己的性子决定发不发，不是每个人都要发。想发的人夹在自己的话中间，单独一行写 <骰子/>、<猜拳/> 或 <硬币/>，小手机会给这个人随机一个结果。不要自己写点数，也不要写自己出了石头、剪刀、布，或自己写 YES 还是 NO。\n同一个人连着说几句可以写在一行里，每句照常写标点，小手机会按句子分成气泡。像平时发微信一样说话，口语、短句；' + (groupActionOn(g) ? '想写动作、神态时用 *星号* 包起来放在那个人那一行里（会显示成灰色小字），不写旁白和括号说明' : '不写旁白、动作描写和括号说明') + '，不替{{user}}说话。' + langLine + trLine) }];
+    '\n行首的名字用于标记是谁在说话。正文按角色之间平时的称呼来写：已经知道对方本名的，可以照关系和语境叫本名，也可以用熟悉的称呼；只认识群昵称的人就用群昵称。\n' + (typeof gpTagRule === 'function' ? gpTagRule() : '') + groupModRule(g) + groupWhisperRule(g) + (groupPatOn(g) ? '\n有人拍了拍某个成员时，被拍的人若想回拍，在自己那一行写 <拍一拍/>，表示拍了拍{{user}}。很少用，不要每轮都拍。' : '') + '\n骰子、猜拳和正反硬币按自己的性子决定发不发，不是每个人都要发。想发的人夹在自己的话中间，单独一行写 <骰子/>、<猜拳/> 或 <硬币/>，小手机会给这个人随机一个结果。不要自己写点数，也不要写自己出了石头、剪刀、布，或自己写 YES 还是 NO。\n同一个人连着说几句可以写在一行里，每句照常写标点，小手机会按句子分成气泡。像平时发微信一样说话，口语、短句；' + (groupActionOn(g) ? '想写动作、神态时用 *星号* 包起来放在那个人那一行里（会显示成灰色小字），不写旁白和括号说明' : '不写旁白、动作描写和括号说明') + '，不替{{user}}说话。' + langLine + trLine) }]);
 }
 
 // ---------- 成员各用自己的模型（群设置里开，参考别的小手机）：一个个人单独问一遍，后面的人看得到前面的人刚说了什么 ----------

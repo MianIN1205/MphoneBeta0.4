@@ -351,7 +351,7 @@ function memChosen(char, hist) {
   if (!char || !char.id || !cfg.on || !cfg.read) return null;
   var timeline = memTimeline(char.id).slice(-MEM_TL_MAX);
   var precious = memList(char.id).filter(function(m) { return m.type === 'precious' && !m.tl; }).sort(function(a, b) { return a.time - b.time; }).slice(-12);
-  var moods = memMoodsOf((hist || []).slice(-4).filter(function(m) { return m.role === 'user'; }).map(function(m) { return typeof m.content === 'string' ? m.content : ''; }).join('\n'));
+  var moods = memMoodsOf((hist || []).slice(-4).filter(function(m) { return m.role === 'user' && (!m.recalled || m.recallVisibleToChar === true); }).map(function(m) { return typeof m.content === 'string' ? m.content : ''; }).join('\n'));
   var rec = memRecall(char, memQueryOf(hist), cfg.topK, { skipPrecious: true, moods: moods });
   var msText = (memMilestones[char.id] || {}).text || '', knowText = (memKnow[char.id] || {}).text || '';
   if (cfg.budget > 0 && typeof estTokens === 'function') {
@@ -394,6 +394,7 @@ function memoryReadNote(char, hist) {
   return lines.join('\n');
 }
 // 发给角色的【记忆】：珍贵的全部 + 相关的几条 + 怎样记下新记忆
+// 【角色与上下文 · 记忆】已有印象、时间线、相关旧事及记忆写入规则。
 function memoryContextFor(char, hist, readOnly) {
   if (!char || !char.id) return '';
   var cfg = memCfgOf(char);
@@ -415,7 +416,7 @@ function memoryContextFor(char, hist, readOnly) {
       // 讲清楚：这些是角色自己的记忆，「用户」指的是谁
       var userName = (typeof resolveCharAccount === 'function' && resolveCharAccount(char).nickname) || '用户';
       out = '【你的记忆】下面是你（' + (char.charAlias || char.charName || '你') + '）自己的记忆：是你亲身经历、自己记下、一直记得的事，不是别人给你的资料。〔〕里是那件事留在你心里的画面和细节，括号里写着当时的心情。' +
-        '里面说的「用户」就是正在和你聊天的' + userName + '。回忆时用你自己的口吻自然地带进对话，不要逐条复述，也不要说「根据记忆」「资料显示」这类话。\n' + lines.join('\n');
+        '里面说的「用户」就是正在和你聊天的' + userName + '。先用这些回忆理解眼前的对话。确实相关、能补充新细节时，才顺口提起一处。最近几轮已经说过的旧事，等对方问起或有新进展再接着说。\n' + lines.join('\n');
     }
   }
   if (cfg.write && !readOnly) {

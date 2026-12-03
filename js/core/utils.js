@@ -31,6 +31,8 @@ var confirmCallback = null;
 var confirmAltCallback = null;
 function openConfirm(title, onOk, opts) {
   opts = opts || {};
+  confirmOverlay.classList.toggle('storage-choice', !!opts.storageChoice);
+  confirmOverlay.classList.toggle('recall-choice', !!opts.recallChoice);
   title = title || '删除此条目？';
   var del = /删|清空|移除|扔掉|拿出来|不要了/.test(title);
   document.getElementById('confirmTitle').textContent = title;

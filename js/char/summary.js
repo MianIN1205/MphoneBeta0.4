@@ -16,7 +16,7 @@ function roundsAsText(rounds, char) {
   var uName = acc.nickname || '用户';
   return rounds.map(function(r) {
     return r.map(function(m) {
-      var c = m.recalled ? '[撤回了一条消息]' : m.imgSrc ? '[图片]'
+      var c = m.recalled ? (m.role === 'user' && m.recallVisibleToChar === true ? msgTextForAI(m) : '[撤回了一条消息]') : m.imgSrc ? '[图片]'
         : m.voice ? '[语音]' + (m.transcript || '')
         : String(m.content || '').replace(/〔译〕[\s\S]*$/, '').trim();
       if (m.quote && !m.recalled) c = '（引用 ' + m.quote.author + '：' + m.quote.text + '）' + c;

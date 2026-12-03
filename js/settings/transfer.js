@@ -606,5 +606,3 @@ function ep330Wb(wb) {
     entries: entries
   };
 }
-
-document.getElementById('dataTransferRow').addEventListener('click', xfOpen);

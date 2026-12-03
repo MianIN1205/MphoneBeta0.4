@@ -5,7 +5,7 @@
 // =============================================
 (function() {
   var exportRow = document.getElementById('dataBackupExport');
-  var importRow = document.getElementById('dataBackupRestore');
+  var importRow = document.getElementById('dataTransferRow');
   var importInput = document.createElement('input');
   importInput.type = 'file';
   importInput.accept = '.json,.txt,.gz,application/json,text/plain,application/gzip';   // 安卓分享出去的备份可能是 .txt
@@ -100,8 +100,15 @@
   exportRow.addEventListener('click', function() { openBackupExport(); });
 
   importRow.addEventListener('click', function() {
-    importInput.value = '';
-    importInput.click();
+    openConfirm('导入备份', function() {
+      importInput.value = '';
+      importInput.click();
+    }, {
+      storageChoice: true,
+      okText: '导入本机备份',
+      alt: '其他小手机',
+      onAlt: xfOpen
+    });
   });
 
   importInput.addEventListener('change', function() {

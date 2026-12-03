@@ -37,7 +37,7 @@ function starRuleFor(char) {
 function starTakeTag(char, text) {
   var got = false;
   text = String(text || '').replace(/<星星>([\s\S]*?)(<\/星星>|$)/g, function(_, body) {
-    if (!got && char && body.trim()) { addStar(char, body, 'chat'); got = true; }
+    if (!got && body.trim() && starRuleFor(char)) { addStar(char, body, 'chat'); got = true; }
     return '';
   });
   return text;

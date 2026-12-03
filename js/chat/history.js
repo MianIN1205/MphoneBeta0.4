@@ -20,7 +20,7 @@ function chatMessagePhotos(message) {
 // 一条消息要保存的字段；alts 是「重新生成」留下的多个版本（每个版本是一组消息）
 function stripMsg(m, skipAlts) {
   var o = { role: m.role, content: m.content, imgSrc: m.imgSrc, images: m.images, sticker: m.sticker, status: m.status, statusHtml: m.statusHtml, statusLined: m.statusLined, time: m.time,
-            quote: m.quote, recalled: m.recalled, recalledText: m.recalledText, recalledBy: m.recalledBy,
+            quote: m.quote, recalled: m.recalled, recalledText: m.recalledText, recalledBy: m.recalledBy, recallVisibleToChar: m.recallVisibleToChar,
             voice: m.voice, transcript: m.transcript, action: m.action, recap: m.recap, pat: m.pat, patSuffix: m.patSuffix, patWho: m.patWho, cal: m.cal,
             narr: m.narr, note: m.note, noteAI: m.noteAI, think: m.think, errs: m.errs, errTrail: m.errTrail, mcpRuns: m.mcpRuns, mcpLead: m.mcpLead, autoPrevAt: m.autoPrevAt, file: m.file, textImg: m.textImg, photo: m.photo, illus: m.illus, tg: m.tg, speaker: m.speaker, play: m.play, game: m.game, whisperChat: m.whisperChat, privateCard: m.privateCard };
   if (m.callLog) {

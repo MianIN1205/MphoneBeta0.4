@@ -2,7 +2,7 @@
 // 天气、读网页、歌词要联网；计算器、骰子和抽签在本机运行。
 
 var MB_SHARED_PLATFORMS = [
-  { id: 'xiaohongshu', name: '小红书', icon: '📕', domains: ['xiaohongshu.com', 'xhslink.com'], info: '公开笔记正文' },
+  { id: 'xiaohongshu', name: '小红书', icon: '📕', domains: ['xiaohongshu.com', 'xhslink.com', 'xhslink.cn'], info: '公开笔记正文' },
   { id: 'douyin', name: '抖音', icon: '♪', domains: ['douyin.com'], info: '公开作品页标题或文案' },
   { id: 'bilibili', name: '哔哩哔哩', icon: '📺', domains: ['bilibili.com', 'b23.tv'], info: '公开视频页标题或简介' },
   { id: 'netease_music', name: '网易云音乐', icon: '🎧', domains: ['music.163.com', '163cn.tv'], info: '公开歌曲或歌单页面文字' }

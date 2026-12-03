@@ -72,7 +72,7 @@ function lifeContextLines(char) {
     var hm = lifeHm(now), done = [], plan = [];
     day.items.forEach(function(it) { (String(it.time) <= hm ? done : plan).push(it.time + ' ' + it.text); });
     lines.push('【你的今天】这是你自己今天的生活。' + (done.length ? '到现在已经发生的：' + done.join('；') + '。' : '') + (plan.length ? '接下来打算：' + plan.join('；') + '。' : '') +
-      '想起来可以自然地说说（顺口抱怨一句、分享一件小事），不用每次都提，也别抢{{user}}的话题；没发生的不要说成已经发生。');
+      '这些是你今天的背景。对方问起、和话题有关或有新进展时，可以顺口说一件。最近聊过的事平时记在心里即可。计划中的事仍是计划。');
   }
   var fs = (char.followUps || []).filter(function(f) { return !f.done && f.due - now < 3 * 86400000 && now - f.due < 3 * 86400000; });
   lifeFollowShown[char.id] = fs;

@@ -599,11 +599,16 @@ function appendStickerMsg(role, m, targetListEl, targetEmptyEl) {
 
 // 角色回复里的「[表情包：名字]」：名字在 TA 能用的分类里的（差一点的也算，见 findStickerLoose），拆成单独一条表情包消息；
 // 对不上的、TA 没开表情包却学着写的，直接拿掉不显示（用户要的：发不出来就藏起来，不要剩一行文字）
+var STK_WRAPPED_RE = new RegExp('(\\*{1,3})[ \\t]*(' + STK_RE.source + ')[ \\t]*\\1', 'g');
+function unwrapStickerMarks(text) {
+  return text.replace(STK_WRAPPED_RE, '$2');
+}
 function stickerSplitParts(parts, char) {
   var pool = stkCharItems(char);
   var out = [];
   parts.forEach(function(p) {
     if (typeof p !== 'string') { out.push(p); return; }
+    p = unwrapStickerMarks(p);
     var last = 0, m, segs = [];
     STK_RE.lastIndex = 0;
     while ((m = STK_RE.exec(p))) {

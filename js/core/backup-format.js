@@ -6,7 +6,19 @@ function backupJson(light) {
   mphoneStore.keys().forEach(function(k) {
     if (k !== BACKUP_META_KEY) data[k] = mphoneStore.load(k, null);
   });
-  return JSON.stringify({ app: 'mphone', version: 2, data: data }, light ? backupTextOnly : null);
+  return stringifyBackup({ app: 'mphone', version: 2, data: data }, light,
+    [data.mphone_chat_histories, data.mphone_drama_histories]);
+}
+
+function stringifyBackup(data, light, histories) {
+  if (!light) return JSON.stringify(data);
+  var scoped = new WeakSet(histories.filter(function(history) { return history && typeof history === 'object'; }));
+  return JSON.stringify(data, function(key, value) {
+    if (!scoped.has(this) && !scoped.has(value)) return value;
+    var trimmed = backupTextOnly(key, value);
+    if (trimmed && typeof trimmed === 'object') scoped.add(trimmed);
+    return trimmed;
+  });
 }
 
 function backupEmbeddedFile(value) {
@@ -24,7 +36,11 @@ function backupTextOnly(key, value) {
       out.content = out.transcript || out.content || '[语音原件未备份]';
       delete out.voice;
     }
-    if (backupEmbeddedFile(out.imgSrc) && !out.content) out.content = out.textImg || '[图片原件未备份]';
+    var photos = Array.isArray(out.images) ? out.images : [];
+    var localPhotos = photos.filter(function(photo) { return backupEmbeddedFile(photo) || (photo && backupEmbeddedFile(photo.src)); });
+    if ((backupEmbeddedFile(out.imgSrc) || (photos.length && localPhotos.length === photos.length)) && !out.content) {
+      out.content = out.textImg || '[图片原件未备份]';
+    }
     return out;
   }
   return value;
@@ -61,7 +77,7 @@ function exportBackupSection(section, char) {
   var name = backupFileName('json', char && (char.charAlias || char.charName || '未命名'));
   var label = BACKUP_SECTION_LABELS[section];
   name = name.replace(/\.json$/, '_' + label + '.json');
-  return shareOrDownload(new Blob([backupSectionJson(section, char && char.id)], { type: 'application/json' }), name);
+  return offerBackupFile({ blob: new Blob([backupSectionJson(section, char && char.id)], { type: 'application/json' }), name: name }, false);
 }
 
 function chooseBackupFormat(onChoose, char) {
@@ -82,8 +98,8 @@ function chooseBackupFormat(onChoose, char) {
 
 function chooseFullBackupFormat(onChoose) {
   openConfirm('选择备份方式', function() { onChoose(false); }, {
-    desc: '完整版保留图片和原音，语音多时文件会更大，恢复后还能播放。轻量版保留历史文字和已有转写，省略本地附件原件，恢复后无法找回这些原件。',
-    okText: typeof CompressionStream === 'function' ? '完整压缩版' : '完整版',
+    desc: '完整版保留图片和原音，语音多时文件会更大，恢复后还能播放。轻量版保留美化、历史文字和已有转写，省略聊天和剧情中的本地附件原件。',
+    okText: typeof CompressionStream === 'function' ? '完整打包版' : '完整版',
     alt: '轻量版',
     onAlt: function() { onChoose(true); }
   });
@@ -116,7 +132,7 @@ function backupRecord(value) {
 
 function parseFullBackup(text) {
   var parsed = JSON.parse(text);
-  if (!parsed || parsed.app !== 'mphone' || (parsed.type === 'char' || parsed.type === 'section') || !backupRecord(parsed.data)) {
+  if (!parsed || parsed.app !== 'mphone' || (parsed.type === 'char' || parsed.type === 'section' || parsed.type === 'appearance') || !backupRecord(parsed.data)) {
     throw new Error('文件格式不正确');
   }
   var data = Object.create(null);
